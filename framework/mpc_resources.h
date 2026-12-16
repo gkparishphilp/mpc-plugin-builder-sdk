@@ -144,9 +144,24 @@ inline std::string computePluginFolder()
     if (lib.empty()) return std::string();
 
     std::string dir = parentOf(lib);
-    // macOS desktop bundle: Name.vst/Contents/MacOS/<binary>; files live in Contents/Resources.
+    // macOS desktop bundle: <plugin folder>/VST/macOS-arm64/Name.vst/Contents/MacOS/<binary>. The files are in the
+    // plugin folder (found by its plugin.json), or else in the bundle's Contents/Resources.
     if (baseNameOf(dir) == "MacOS" && baseNameOf(parentOf(dir)) == "Contents")
-        return parentOf(dir) + "/Resources";
+    {
+        const std::string contents = parentOf(dir);
+        // A self-contained bundle (build.py --target desktop, for DAWs) carries plugin.json in Contents/Resources:
+        // that is its plugin folder, wherever the bundle sits (even inside a project that has its own plugin.json).
+        if (fileExists(contents + "/Resources/plugin.json")) return contents + "/Resources";
+        std::string d = parentOf(parentOf(contents));   // the folder that holds the .vst
+        for (int level = 0; level < 4 && !d.empty(); ++level)
+        {
+            if (fileExists(d + "/plugin.json")) return d;
+            const std::string next = parentOf(d);
+            if (next == d) break;
+            d = next;
+        }
+        return contents + "/Resources";
+    }
     std::string d = dir;
     for (int level = 0; level < 4 && !d.empty(); ++level)   // plugin.json marks the plugin folder
     {
