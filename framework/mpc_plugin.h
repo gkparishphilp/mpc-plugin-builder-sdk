@@ -404,6 +404,14 @@ public:
     // Optional: extra state beyond parameters (sequencer patterns, sample data...).
     virtual void saveExtraState(std::vector<uint8_t>& out) { (void)out; }
     virtual void loadExtraState(const uint8_t* data, size_t size) { (void)data; (void)size; }
+    // Optional: a host hands the plugin audio for a numbered slot (a pad, a zone...): planar
+    // channels[c][frame], numFrames == 0 clears the slot. Return true if the plugin took it.
+    // The MPC's own host never calls this (VST2 has no way to); a web host such as grovr's wasm
+    // wrapper does, and so can a test. Called OFF the audio thread (or, in a single-threaded web
+    // host, between process() calls): copy what you need and swap it in without locking process().
+    // See docs/host-contract.md, "Samples from the host".
+    virtual bool loadSample(int slot, const float* const* channels, int numChannels, size_t numFrames, double sampleRate)
+    { (void)slot; (void)channels; (void)numChannels; (void)numFrames; (void)sampleRate; return false; }
     // Optional: custom value text. Return false to use the default formatting.
     virtual bool formatValue(int index, float plainValue, std::string& out) { (void)index; (void)plainValue; (void)out; return false; }
 

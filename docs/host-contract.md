@@ -71,6 +71,21 @@ What the host sends, in order, when the user adds the plugin to a track:
 - Plugins without chunk support are also supported: the host saves every parameter value of every program, and restores by writing each parameter back.
 - The framework's chunk stores every parameter by its stable `id` string plus whatever you add in `saveExtraState`, so reordering or adding parameters in a later version does not break old projects.
 
+## Samples from the host
+
+The MPC's VST2 host cannot hand a plugin audio: a plugin on the MPC reads its sounds from its own `Content/` folder. A web host that runs plugins as WebAssembly (grovr) has no folder, but has the user's own audio (imports, recordings, chops). For that host the framework has one optional method:
+
+```cpp
+bool loadSample(int slot, const float* const* channels, int numChannels, size_t numFrames, double sampleRate);
+```
+
+- Planar audio (`channels[c][frame]`), any sample rate; `numFrames == 0` clears the slot. Return `true` if the plugin took it; the default returns `false`.
+- The plugin copies what it needs: the host frees its buffer when the call returns. Plugins do not save the audio in their state; the host owns it, and hands it over again after a project loads.
+- Called off the audio thread (in a single-threaded web host, between `process()` calls). Build the new sound set there and swap it in at the top of `process()` without a lock (see `plugins/Sample Drums/src/SampleDrums.cpp`).
+- What a slot means is the plugin's own: Sample Drums uses slots 0-15 for its pads. Say so in the plugin's README.
+
+A wasm host exposes it with two exports: one that allocates a planar float buffer in the module's memory for the host to fill, and one that calls `loadSample` on an instance and frees that buffer. `docs/host-samples.md` has a reference implementation.
+
 ## Capability questions the host asks
 
 The host asks the plugin whether it can `receiveVstMidiEvent` (instruments should say yes), `sendVstMidiEvent`, `bypass` (if yes the host sends bypass on/off to the plugin instead of bypassing it itself) and `MPE`. Everything else is left at "don't know".
