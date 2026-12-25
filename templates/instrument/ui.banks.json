@@ -1,0 +1,13 @@
+{
+  "layout": "banks",
+  "kit": "mpc-red",
+  "pages": [
+    {
+      "name": "MAIN",
+      "banks": [
+        { "name": "Sound", "controls": ["Waveform", "Cutoff", "empty", "Volume"] },
+        { "name": "Envelope", "controls": ["Attack", "Decay", "Sustain", "Release"] }
+      ]
+    }
+  ]
+}

@@ -54,7 +54,7 @@ import struct
 import sys
 import zlib
 
-KIT_VERSION = 8
+KIT_VERSION = 9                     # bump when any asset changes, so cached kits re-render
 
 # --------------------------------------------------------------------------------------------
 # Colours
@@ -627,6 +627,115 @@ def mpe_assets():
 
 
 # --------------------------------------------------------------------------------------------
+# The banks layout (tools/gen_banks.py): header band, in-page tabs, bank panels, segment buttons and menu boxes sized
+# for its 248 x 146 slots. Panels are translucent so a page background picture shows through, dimmed.
+# --------------------------------------------------------------------------------------------
+BANK_TAB = (108, 48)            # an inactive tab; the active one is 16 px taller and joins the header's bottom edge
+BANK_SEGMENTS = {2: 105, 3: 68, 4: 49}   # 216 px across with 6 px gaps, 56 tall: never under the 48 px minimum
+BANK_MENU = (216, 84)
+
+
+def over_rows(base, top, ox=0, oy=0):
+    """Composite RGBA rows `top` over `base` (both lists of bytes) at ox, oy; returns new rows."""
+    out = [bytearray(r) for r in base]
+    for y, trow in enumerate(top):
+        ty = y + oy
+        if ty < 0 or ty >= len(out):
+            continue
+        brow = out[ty]
+        for x in range(len(trow) // 4):
+            tx = x + ox
+            if tx < 0 or tx * 4 >= len(brow):
+                continue
+            tr, tg, tb, ta = trow[x * 4:x * 4 + 4]
+            if ta == 0:
+                continue
+            br, bg, bb, ba = brow[tx * 4:tx * 4 + 4]
+            sa, da = ta / 255.0, ba / 255.0
+            oa = sa + da * (1.0 - sa)
+            k = da * (1.0 - sa)
+            brow[tx * 4:tx * 4 + 4] = bytes((int((tr * sa + br * k) / oa + 0.5), int((tg * sa + bg * k) / oa + 0.5),
+                                             int((tb * sa + bb * k) / oa + 0.5), int(oa * 255.0 + 0.5)))
+    return [bytes(r) for r in out]
+
+
+def bank_colours(th):
+    return {"band": with_alpha(mix(th["bg"], th["outline"], 0.55), 236),
+            "panel": with_alpha(mix(th["bg"], th["outline"], 0.35), 212),
+            "strip": with_alpha(th["bodyLight"], 96),
+            "edge": with_alpha(th["bodyLight"], 210),
+            "tabOn": mix(th["body"], th["accent"], 0.16),
+            "tabOff": with_alpha(th["body"], 200),
+            "box": mix(th["body"], th["bodyLight"], 0.45)}
+
+
+def render_bank_header(th, w=1280, h=64):
+    bc = bank_colours(th)
+    band = bytes(bc["band"]) * w
+    line = bytes(with_alpha(th["accent"], 150)) * w
+    return [band] * (h - 2) + [line] * 2
+
+
+def render_bank_panel(th, w=992, h=176, strip=30):
+    bc = bank_colours(th)
+    rows = flat_rrect_rows(w, h, 12.0, bc["panel"], bc["edge"], 1.0)
+    return over_rows(rows, flat_rrect_rows(w - 2, strip, 11.0, bc["strip"], corners=(True, True, False, False)), 1, 1)
+
+
+def render_bank_tab(th, on):
+    bc = bank_colours(th)
+    w, h = BANK_TAB
+    if on:
+        h += 16
+        rows = flat_rrect_rows(w, h, 10.0, bc["tabOn"], th["accent"], 2.0, corners=(True, True, False, False))
+        # no border along the bottom: the active tab runs into the page below it
+        return rows[:-3] + [bytes(bc["tabOn"]) * w] * 3
+    return flat_rrect_rows(w, h, 10.0, bc["tabOff"], with_alpha(th["bodyLight"], 230), 1.0)
+
+
+def render_bank_arrow(th, left, enabled):
+    w, h = 48, BANK_TAB[1]
+    bc = bank_colours(th)
+    rows = flat_rrect_rows(w, h, 10.0, bc["tabOff"] if enabled else with_alpha(th["body"], 90),
+                           with_alpha(th["bodyLight"], 230 if enabled else 90), 1.0)
+    c = Canvas(w, h)
+    col = th["pointer"] if enabled else with_alpha(th["pointer"], 70)
+    cx, cy, d = w / 2.0, h / 2.0, 7.0
+    sx = 1 if left else -1
+    capsule(c, cx + sx * d * 0.6, cy - d * 1.4, cx - sx * d * 0.6, cy, 3.2, col)
+    capsule(c, cx - sx * d * 0.6, cy, cx + sx * d * 0.6, cy + d * 1.4, 3.2, col)
+    return over_rows(rows, c.rows())
+
+
+def render_bank_menu(th):
+    w, h = BANK_MENU
+    bc = bank_colours(th)
+    rows = flat_rrect_rows(w, h, 10.0, bc["box"], with_alpha(th["accent"], 200), 1.5)
+    c = Canvas(w, h)
+    cx, cy = w - 26.0, h / 2.0 + 10.0
+    capsule(c, cx - 8, cy - 4, cx, cy + 4, 3.0, th["accent"])
+    capsule(c, cx, cy + 4, cx + 8, cy - 4, 3.0, th["accent"])
+    return over_rows(rows, c.rows())
+
+
+def bank_assets():
+    """name -> (renderer, size, frames) for the banks layout."""
+    t = {}
+    t["bank_header"] = (lambda th: render_bank_header(th), (1280, 64), 1)
+    t["bank_panel"] = (lambda th: render_bank_panel(th), (992, 176), 1)
+    t["bank_tab_on"] = (lambda th: render_bank_tab(th, True), (BANK_TAB[0], BANK_TAB[1] + 16), 1)
+    t["bank_tab_off"] = (lambda th: render_bank_tab(th, False), BANK_TAB, 1)
+    for side in ("left", "right"):
+        t["bank_arrow_%s" % side] = (lambda th, s=side: render_bank_arrow(th, s == "left", True), (48, BANK_TAB[1]), 1)
+        t["bank_arrow_%s_off" % side] = (lambda th, s=side: render_bank_arrow(th, s == "left", False), (48, BANK_TAB[1]), 1)
+    for n, w in BANK_SEGMENTS.items():
+        t["bank_seg%d_on" % n] = (lambda th, w=w: render_button(th, True, w, 56, led=False)[0], (w, 56), 1)
+        t["bank_seg%d_off" % n] = (lambda th, w=w: render_button(th, False, w, 56, led=False)[0], (w, 56), 1)
+    t["bank_menu"] = (lambda th: render_bank_menu(th), BANK_MENU, 1)
+    return t
+
+
+# --------------------------------------------------------------------------------------------
 # Kit assembly
 # --------------------------------------------------------------------------------------------
 FRAMES = 127
@@ -664,20 +773,22 @@ def asset_table():
     # images is not invisible: it draws a default outlined box with its name in it.
     t["hit_area"] = (lambda th: [bytes(8 * 4) for _ in range(8)], (8, 8), 1)
     t.update(mpe_assets())
+    t.update(bank_assets())
     return t
 
 
 # Rendered only when asked for by name (--only): the large knobs are slow to draw and only desktop layouts use them;
 # the MPE pieces only MPE plugins use ("mpe" in --only stands for all of them).
 MPE_ASSETS = tuple(mpe_assets())
-OPTIONAL = ("knob_large_uni", "knob_large_bi") + MPE_ASSETS
+BANK_ASSETS = tuple(bank_assets())
+OPTIONAL = ("knob_large_uni", "knob_large_bi") + MPE_ASSETS + BANK_ASSETS
 
 
 def expand_only(names):
-    """--only names, with "mpe" standing for every MPE asset."""
+    """--only names, with "mpe" standing for every MPE asset and "bank" for every banks-layout asset."""
     out = []
     for n in names:
-        for m in (MPE_ASSETS if n == "mpe" else (n,)):
+        for m in (MPE_ASSETS if n == "mpe" else BANK_ASSETS if n == "bank" else (n,)):
             if m not in out:
                 out.append(m)
     return out

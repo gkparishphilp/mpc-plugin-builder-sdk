@@ -1427,6 +1427,17 @@ def generate(params_path, ui_path, out_dir, assets_dir=None, quiet=False, kit_ca
     table = ParamTable(params)
     spec = detect_mpe(params, mpe_flag)
     if ui_path:
+        with open(ui_path, "r", encoding="utf-8") as f:
+            try:
+                raw = json.load(f)
+            except ValueError:
+                raw = None
+        if isinstance(raw, dict) and raw.get("layout") == "banks":
+            import gen_banks     # the standard banks layout (tools/gen_banks.py, docs/ui-banks.md)
+            return gen_banks.generate(raw, ui_path, params, table, spec, out_dir, assets_dir, quiet, kit_cache)
+        if isinstance(raw, dict) and "layout" in raw:
+            fail(ui_path, '"layout" must be "banks" (or left out for the 4 x 4 grid), got %s' % json.dumps(raw["layout"]))
+    if ui_path:
         pages, style, knob_image, frames, kit, groups, mpe_cfg = load_ui(ui_path, table)
     else:
         # The MPE parameters have their own pages, so the automatic pages leave them out.

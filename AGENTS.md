@@ -72,6 +72,7 @@ Commands here say `python`; on macOS and some Linux systems only `python3` exist
 | A web (wasm) host handing a plugin audio: `loadSample`, the two exports, the worklet message | `docs/host-samples.md`, `docs/host-contract.md` |
 | Samples, wavetables, any file in the plugin folder | `framework/mpc_resources.h`, `framework/dsp/wav.h`, cookbook §11b, `docs/plugin-folder-format.md` |
 | How a UI should look and behave: touch target and text sizes, contrast, desktop 12 pt text, designing from a short description | `docs/ui-design.md` |
+| Standard page layout (banks of four in rows, in-page tabs, side art; scaffold with `--layout banks`) | `docs/ui-banks.md`, `tools/gen_banks.py`, `tools/banks_template.py` |
 | Simple UI | `docs/ui-guide.md`, `schemas/ui.schema.json` |
 | Knob / fader / switch graphics | `ui-kit/README.md`, `ui-kit/preview.png`, `tools/make_ui_kit.py` |
 | Pictures on a page (illustrations that follow a parameter, animations) and drawing them | `docs/ui-guide.md` "Pictures on a page", `tools/skin_art.py`, the showcase examples' `art.py` |

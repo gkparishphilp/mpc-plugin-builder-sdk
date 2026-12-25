@@ -2,7 +2,7 @@
 """Create a new MPC plugin project from a template.
 
 Usage:
-    python tools/new_plugin.py "Wobble Bass" --vendor "Acme Audio" [--kind instrument|effect] [--mpe] [--dir plugins]
+    python tools/new_plugin.py "Wobble Bass" --vendor "Acme Audio" [--kind instrument|effect] [--mpe] [--layout grid|banks] [--dir plugins]
 
 Copies templates/<kind>/ to <dir>/<Name>/ and fills in the placeholders:
     {{NAME}} {{CLASS}} {{VENDOR}} {{UID}} {{SLUG}} {{KIND}} {{IS_INSTRUMENT}} {{NUM_INPUTS}} {{NUM_OUTPUTS}} {{SDK_VERSION}}
@@ -110,6 +110,9 @@ def main() -> int:
                     help="instrument (receives MIDI, makes sound) or effect (processes audio). Default: instrument")
     ap.add_argument("--mpe", action="store_true",
                     help="instruments: support MPE (per-note pitch bend, pressure and slide; docs/mpe.md)")
+    ap.add_argument("--layout", choices=["grid", "banks"], default="grid",
+                    help="ui.json layout: grid (the 4 x 4 grid, default) or banks (the standard page: header with tabs, "
+                         "up to 3 rows of 4 controls, a side panel; docs/ui-banks.md)")
     ap.add_argument("--dir", default=os.path.join(SDK_ROOT, "plugins"),
                     help="Parent folder for the new project (default: <sdk>/plugins)")
     args = ap.parse_args()
@@ -171,7 +174,13 @@ def main() -> int:
         for f in sorted(files):
             if f == ".DS_Store":
                 continue
-            src_path = os.path.join(root, f)
+            if f == "ui.banks.json":
+                continue                     # the banks layout's ui.json: copied below with --layout banks
+            if f == "ui.json" and args.layout == "banks" and os.path.isfile(os.path.join(root, "ui.banks.json")):
+                f_src = "ui.banks.json"
+            else:
+                f_src = f
+            src_path = os.path.join(root, f_src)
             rel_path = os.path.normpath(os.path.join(rel_root, f))
             out_rel = substitute(rel_path, subs, "")
             out_path = os.path.join(dest, out_rel)
@@ -220,6 +229,7 @@ def main() -> int:
     print("  Manufacturer: %s" % vendor)
     print("  Unique ID:    %s   (plugin.json \"uid\" and the C++ uniqueId - keep them equal)" % subs["UID"])
     print("  Class:        %s   (src/%s.cpp)" % (subs["CLASS"], subs["CLASS"]))
+    print("  Layout:       %s" % ("banks (docs/ui-banks.md)" if args.layout == "banks" else "4 x 4 grid (docs/ui-guide.md)"))
     if args.mpe:
         print("  MPE:          yes (enableMpe() in the constructor, \"supportsMPE\": true in plugin.json; see docs/mpe.md)")
     print("  Output:       build/%s - VST - %s/" % (legal_filename(vendor), folder_name))

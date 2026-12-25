@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="628" viewBox="0 0 1280 628" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" font-family="Titillium Web, Helvetica, Arial, sans-serif">
+<rect id="page" width="1280" height="628" fill="#15181b"/>
+<g id="header" inkscape:label="header" inkscape:groupmode="layer">
+<rect x="0" y="0" width="1280" height="64" fill="#4fb3ff" fill-opacity="0.13" stroke="#4fb3ff" stroke-width="1.5"/>
+<text x="560" y="32" fill="#4fb3ff" font-size="13" dominant-baseline="middle">HEADER 1280 x 64 (bank_header.png)</text>
+</g>
+<g id="title" inkscape:label="title" inkscape:groupmode="layer">
+<rect x="20" y="4" width="252" height="56" fill="#4fb3ff" fill-opacity="0.20" stroke="#4fb3ff" stroke-width="1.5"/>
+<text x="28" y="32" fill="#4fb3ff" font-size="13" dominant-baseline="middle">TITLE / WORDMARK max 252 x 56</text>
+</g>
+<g id="tabs" inkscape:label="tabs" inkscape:groupmode="layer">
+<rect x="288" y="8" width="44" height="48" fill="#4fb3ff" fill-opacity="0.20" stroke="#4fb3ff" stroke-width="1.5"/>
+<text x="310" y="36" fill="#4fb3ff" font-size="11" text-anchor="middle">&lt;</text>
+<rect x="964" y="8" width="44" height="48" fill="#4fb3ff" fill-opacity="0.20" stroke="#4fb3ff" stroke-width="1.5"/>
+<text x="986" y="36" fill="#4fb3ff" font-size="11" text-anchor="middle">&gt;</text>
+<rect x="340" y="8" width="108" height="64" fill="#4fb3ff" fill-opacity="0.20" stroke="#4fb3ff" stroke-width="1.5"/>
+<text x="394" y="36" fill="#4fb3ff" font-size="11" text-anchor="middle">TAB 108 x 64</text>
+<rect x="456" y="8" width="108" height="48" fill="#4fb3ff" fill-opacity="0.20" stroke="#4fb3ff" stroke-width="1.5"/>
+<text x="510" y="36" fill="#4fb3ff" font-size="11" text-anchor="middle">TAB 108 x 48</text>
+<rect x="572" y="8" width="108" height="48" fill="#4fb3ff" fill-opacity="0.20" stroke="#4fb3ff" stroke-width="1.5"/>
+<text x="626" y="36" fill="#4fb3ff" font-size="11" text-anchor="middle">TAB 108 x 48</text>
+<rect x="688" y="8" width="108" height="48" fill="#4fb3ff" fill-opacity="0.20" stroke="#4fb3ff" stroke-width="1.5"/>
+<text x="742" y="36" fill="#4fb3ff" font-size="11" text-anchor="middle">TAB 108 x 48</text>
+<rect x="804" y="8" width="108" height="48" fill="#4fb3ff" fill-opacity="0.20" stroke="#4fb3ff" stroke-width="1.5"/>
+<text x="858" y="36" fill="#4fb3ff" font-size="11" text-anchor="middle">TAB 108 x 48</text>
+</g>
+<g id="mpe" inkscape:label="mpe" inkscape:groupmode="layer">
+<rect x="1124" y="16" width="120" height="32" fill="#9aa0a6" fill-opacity="0.13" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1132" y="32" fill="#9aa0a6" font-size="13" dominant-baseline="middle">MPE 120 x 32</text>
+</g>
+<g id="banks" inkscape:label="banks" inkscape:groupmode="layer">
+<rect x="16" y="76" width="992" height="176" fill="#ffd600" fill-opacity="0.08" stroke="#ffd600" stroke-width="1.5"/>
+<text x="24" y="242" fill="#ffd600" font-size="13" dominant-baseline="middle">BANK 1: 992 x 176 = Q-Link bank 1</text>
+<rect x="16" y="260" width="992" height="176" fill="#ffd600" fill-opacity="0.08" stroke="#ffd600" stroke-width="1.5"/>
+<text x="24" y="426" fill="#ffd600" font-size="13" dominant-baseline="middle">BANK 2: 992 x 176 = Q-Link bank 2</text>
+<rect x="16" y="444" width="992" height="176" fill="#ffd600" fill-opacity="0.08" stroke="#ffd600" stroke-width="1.5"/>
+<text x="24" y="610" fill="#ffd600" font-size="13" dominant-baseline="middle">BANK 3: 992 x 176 = Q-Link bank 3</text>
+</g>
+<g id="strip" inkscape:label="strip" inkscape:groupmode="layer">
+<rect x="16" y="76" width="992" height="30" fill="#ffd600" fill-opacity="0.19" stroke="#ffd600" stroke-width="1.5"/>
+<rect x="16" y="260" width="992" height="30" fill="#ffd600" fill-opacity="0.19" stroke="#ffd600" stroke-width="1.5"/>
+<rect x="16" y="444" width="992" height="30" fill="#ffd600" fill-opacity="0.19" stroke="#ffd600" stroke-width="1.5"/>
+</g>
+<g id="slots" inkscape:label="slots" inkscape:groupmode="layer">
+<rect x="16" y="106" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<text x="24" y="126" fill="#ff8a3d" font-size="13" dominant-baseline="middle">SLOT 248 x 146</text>
+<rect x="264" y="106" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="512" y="106" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="760" y="106" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="16" y="290" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="264" y="290" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="512" y="290" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="760" y="290" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="16" y="474" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="264" y="474" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="512" y="474" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+<rect x="760" y="474" width="248" height="146" fill="#000000" stroke="#ff8a3d" stroke-width="1.5"/>
+</g>
+<g id="side" inkscape:label="side" inkscape:groupmode="layer">
+<rect x="1024" y="76" width="240" height="544" fill="#ff4f8b" fill-opacity="0.13" stroke="#ff4f8b" stroke-width="1.5"/>
+<text x="1034" y="104" fill="#ff4f8b" font-size="14">SIDE PANEL</text>
+<text x="1034" y="124" fill="#ff4f8b" font-size="14">240 x 544</text>
+<text x="1034" y="144" fill="#ff4f8b" font-size="14">art or a display</text>
+<text x="1034" y="164" fill="#ff4f8b" font-size="14">no controls: the</text>
+<text x="1034" y="184" fill="#ff4f8b" font-size="14">Q-Link sidebar</text>
+<text x="1034" y="204" fill="#ff4f8b" font-size="14">slides over it</text>
+</g>
+</svg>

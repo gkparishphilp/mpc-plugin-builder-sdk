@@ -1,0 +1,12 @@
+{
+  "layout": "banks",
+  "kit": "mpc-red",
+  "pages": [
+    {
+      "name": "MAIN",
+      "banks": [
+        { "name": "Main", "controls": ["Gain", "Tone", "empty", "Mix"] }
+      ]
+    }
+  ]
+}
