@@ -22,8 +22,9 @@ Start a project with it using `python tools/new_plugin.py "Name" --vendor "..." 
    the rows are the top three rows of knobs. If a set has fewer than four controls, leave the extra slots empty
    (`"empty"`). Don't fill them with unrelated controls.
 2. **A page has at most three banks** (12 controls), and it is one task. Put more on another page.
-3. **A plugin has at most 8 pages, the MPE page included.** All pages are sub-pages of the first function key, and
-   the MPC allows 8 sub-pages per key.
+3. **A plugin has at most 8 pages.** All pages are sub-pages of the first function key, and the MPC allows 8
+   sub-pages per key. The MPE page of an MPE instrument is one more sub-page, opened by the MPE button, while there
+   is room (up to 7 pages). With 8 pages it moves to the second function key, and the header has no MPE button.
 4. **Every parameter is on a page.** There is no "all controls" fallback in the MPC, grovr or any other host. A
    parameter that users should never touch is listed in `"internal"`: it is still saved and automatable, and it
    is never shown. A parameter on no page that is not in `"internal"` stops the build.
@@ -74,7 +75,7 @@ Start a project with it using `python tools/new_plugin.py "Name" --vendor "..." 
 | `pages[].banks[]` | 1–3 banks: `{"name": "...", "controls": [...]}`, with 1–4 controls each. |
 | `pages[].background`, `pages[].side`, `pages[].art` | Per-page overrides of the background and side panel, and pictures (`ui-guide.md`, "Pictures on a page"). |
 | controls | A parameter name, `"empty"`, or `{"param": "...", "widget": "knob" \| "switch" \| "menu", "polarity": ..., "visibleWhen": ...}`. |
-| `mpe` | `false` leaves out the MPE page of an MPE instrument. Otherwise the MPE button sits at the right of the header. |
+| `mpe` | `false` leaves out the MPE page of an MPE instrument. Otherwise the MPE button sits at the right of the header (with 8 pages, the MPE page is on the second function key instead). |
 
 ## 3. For the designer
 

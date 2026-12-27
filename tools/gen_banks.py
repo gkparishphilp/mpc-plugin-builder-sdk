@@ -8,7 +8,8 @@
 
 Every page is a sub-page of the first function key, and the tabs in the header switch between them through the
 MPC's CurrentSubTab handle (the way the MPE button opens the MPE page). A function key holds at most 8 sub-pages,
-so a plugin has at most 8 pages, the MPE page included. Up to 6 tabs fit the header; with 7 or 8 it shows 5 around
+so a plugin has at most 8 pages. With up to 7, the MPE page of an MPE instrument is one more sub-page, opened by the
+MPE button; with 8 there is no room for it there, so it gets the second function key to itself. Up to 6 tabs fit the header; with 7 or 8 it shows 5 around
 the current page and arrows to step to the next and previous page.
 
 Rules this layout enforces (docs/ui-banks.md):
@@ -181,10 +182,8 @@ def load(data, path, table, mpe_spec):
     if not isinstance(pages_spec, list) or not pages_spec:
         fail(path, '"pages" must be a non-empty array of pages ({"name": "OSC", "banks": [...]})')
     mpe_on = mpe_spec is not None and data.get("mpe", True) is not False
-    room = MAX_SUBPAGES - (1 if mpe_on else 0)
-    if len(pages_spec) > room:
-        fail(path, "%d pages; the banks layout has at most %d%s." % (len(pages_spec), room,
-             " (8 sub-pages on a function key, one of them the MPE page)" if mpe_on else ""),
+    if len(pages_spec) > MAX_SUBPAGES:
+        fail(path, "%d pages; the banks layout has at most %d." % (len(pages_spec), MAX_SUBPAGES),
              "Merge pages: every page is one task, and a page holds three banks of four.")
 
     pages = []
@@ -333,6 +332,11 @@ def tab_strip(pages, current, n_sub, style):
     return out
 
 
+def mpe_own_key(pages):
+    """True when the pages fill the first function key, so the MPE page goes on the second one."""
+    return len(pages) >= MAX_SUBPAGES
+
+
 def page_children(pages, pi, n_sub, style, header, title, mpe):
     page = pages[pi]
     kids = []
@@ -372,7 +376,7 @@ def page_children(pages, pi, n_sub, style, header, title, mpe):
                 for i in range(n):
                     kids.append(hit_button("%s seg %d tap" % (c.param.name, i), i, n, segs[i],
                                            remap=[("Data", c.param.handle)], invalidating=inv, show_invalid="Hide"))
-    if mpe:
+    if mpe and not mpe_own_key(pages):          # on its own function key the page has no button: that key opens it
         kids += G.mpe_button_entries(mpe, style, MPE_POS, sub=len(pages), n_subtabs=n_sub)
     return kids
 
@@ -386,7 +390,8 @@ def qlink_rects(page):
 
 
 def build_tui(pages, params, style, header, title, mpe):
-    n_sub = len(pages) + (1 if mpe else 0)
+    own_key = mpe_own_key(pages)
+    n_sub = len(pages) + (1 if mpe and not own_key else 0)
     used = []
     for pg in pages:
         for c in pg.controls:
@@ -417,7 +422,11 @@ def build_tui(pages, params, style, header, title, mpe):
                         ("qlinkBoundsData", qlink_rects(pg))))
     if mpe:
         kids, rects, _q = G.mpe_tab(mpe, style, n_sub)
-        tabs.append(obj(("version", 1), ("tabName", G.MPE_TAB_NAME), ("fnKeyIndex", 0), ("fnKeySubIndex", len(pages)),
+        if own_key:                             # nothing to go back to: the first function key returns to the pages
+            back = G.mpe_nav(n_sub)
+            kids = [k for k in kids if k not in back]
+        tabs.append(obj(("version", 1), ("tabName", G.MPE_TAB_NAME), ("fnKeyIndex", 1 if own_key else 0),
+                        ("fnKeySubIndex", 0 if own_key else len(pages)),
                         ("componentDefinition", component_definition([], kids, style["background"])),
                         ("qlinkBoundsData", rects)))
     page_data = obj(
@@ -443,7 +452,8 @@ def build_qlinks(pages, params, mpe):
     if mpe:
         _c, _r, q = G.mpe_tab(mpe, {"accent": "0", "text": "0", "background": "0", "muted": "0"})
         qmap = G.Obj(("Q-Link %d" % n, q[n].index if n in q else -1) for n in range(1, 17))
-        entries.append(obj(("Tab", 1), ("SubTab", len(pages) + 1), ("Bank Direction", "Column"), ("Q-Links", qmap)))
+        tab, sub = (2, 1) if mpe_own_key(pages) else (1, len(pages) + 1)
+        entries.append(obj(("Tab", tab), ("SubTab", sub), ("Bank Direction", "Column"), ("Q-Links", qmap)))
     first16 = sorted(p.index for p in params)[:16]
     program = G.Obj(("Q-Link %d" % (q + 1), first16[q] if q < len(first16) else -1) for q in range(16))
     return obj(("version", 4),
