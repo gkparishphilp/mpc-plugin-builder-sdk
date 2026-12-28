@@ -22,9 +22,11 @@ Start a project with it using `python tools/new_plugin.py "Name" --vendor "..." 
    the rows are the top three rows of knobs. If a set has fewer than four controls, leave the extra slots empty
    (`"empty"`). Don't fill them with unrelated controls.
 2. **A page has at most three banks** (12 controls), and it is one task. Put more on another page.
-3. **A plugin has at most 8 pages.** All pages are sub-pages of the first function key, and the MPC allows 8
-   sub-pages per key. The MPE page of an MPE instrument is one more sub-page, opened by the MPE button, while there
-   is room (up to 7 pages). With 8 pages it moves to the second function key, and the header has no MPE button.
+3. **A function key holds at most 8 pages**, because the MPC allows 8 sub-pages per key. All pages are on the first key
+   unless the plugin needs more. Then give the last group `"key": 2`: each key's pages have their own tabs, and the
+   player changes group with the function keys. Keep pages that belong together on one key.
+   The MPE page of an MPE instrument is one more sub-page, opened by the MPE button, on the first key with room. If
+   every key is full it gets the next key to itself, and the header has no MPE button.
 4. **Every parameter is on a page.** There is no "all controls" fallback in the MPC, grovr or any other host. A
    parameter that users should never touch is listed in `"internal"`: it is still saved and automatable, and it
    is never shown. A parameter on no page that is not in `"internal"` stops the build.
@@ -72,10 +74,11 @@ Start a project with it using `python tools/new_plugin.py "Name" --vendor "..." 
 | `side` | A 240 × 544 picture from `assets/` for the side panel of every page. |
 | `internal` | Parameters deliberately left off every page. |
 | `pages[].name` | The tab label, at most 8 characters. |
+| `pages[].key` | The function key the page is on, 1 (the default) to 4. Pages stay in order: the first ones on key 1, then a group on key 2. |
 | `pages[].banks[]` | 1–3 banks: `{"name": "...", "controls": [...]}`, with 1–4 controls each. |
 | `pages[].background`, `pages[].side`, `pages[].art` | Per-page overrides of the background and side panel, and pictures (`ui-guide.md`, "Pictures on a page"). |
 | controls | A parameter name, `"empty"`, or `{"param": "...", "widget": "knob" \| "switch" \| "menu", "polarity": ..., "visibleWhen": ...}`. |
-| `mpe` | `false` leaves out the MPE page of an MPE instrument. Otherwise the MPE button sits at the right of the header (with 8 pages, the MPE page is on the second function key instead). |
+| `mpe` | `false` leaves out the MPE page of an MPE instrument. Otherwise the MPE button sits at the right of the header (with 8 pages on every key, the MPE page has a function key of its own instead). |
 
 ## 3. For the designer
 
@@ -108,7 +111,7 @@ pictures and fonts.
 - **The tab buttons.** They switch sub-pages through the MPC's `CurrentSubTab` handle. The MPE button already
   switches pages this way, but between 2 sub-pages rather than 8. A test plugin with 7 pages and the MPE page is
   the check.
-- **The function key.** Every page is a sub-page of the first function key. The MPC labels that key with the current
+- **The function key.** The pages are sub-pages of the first function key, or of the first two. The MPC labels that key with the current
   page's name, and pressing it steps to the next page.
 - **The MPC desktop software and FL Studio.** Without a desktop layout they show the touch pages side by side. A
   desktop layout made from the same banks is the next step.

@@ -69,6 +69,7 @@ Commands here say `python`; on macOS and some Linux systems only `python3` exist
 | MPC Sample: effects as Knob FX, the 3 + 3 knob mapping | `docs/knob-fx.md` |
 | Writing DSP | `docs/dsp-cookbook.md`, `framework/mpc_plugin.h`, `framework/dsp/` |
 | MPE instruments: settings, per-note expression, the MPC's MPE extension, the MPE settings page | `docs/mpe.md`, `framework/mpc_mpe.h`, `framework/dsp/mpe.h`, `examples/SimpleSynth` |
+| The standard MODS, MATRIX and FX tabs (LFOs, mod envelope, matrix, chorus, delay, reverb) shared by all synths | `docs/modfx.md`, `framework/mpc_modfx.h` |
 | A web (wasm) host handing a plugin audio: `loadSample`, the two exports, the worklet message | `docs/host-samples.md`, `docs/host-contract.md` |
 | Samples, wavetables, any file in the plugin folder | `framework/mpc_resources.h`, `framework/dsp/wav.h`, cookbook §11b, `docs/plugin-folder-format.md` |
 | How a UI should look and behave: touch target and text sizes, contrast, desktop 12 pt text, designing from a short description | `docs/ui-design.md` |

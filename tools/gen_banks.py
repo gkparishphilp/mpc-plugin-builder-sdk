@@ -8,8 +8,10 @@
 
 Every page is a sub-page of the first function key, and the tabs in the header switch between them through the
 MPC's CurrentSubTab handle (the way the MPE button opens the MPE page). A function key holds at most 8 sub-pages,
-so a plugin has at most 8 pages. With up to 7, the MPE page of an MPE instrument is one more sub-page, opened by the
-MPE button; with 8 there is no room for it there, so it gets the second function key to itself. Up to 6 tabs fit the header; with 7 or 8 it shows 5 around
+so a plugin has at most 8 pages on it. With up to 7, the MPE page of an MPE instrument is one more sub-page, opened by the
+MPE button; with 8 there is no room for it there, so it gets the next function key to itself. A plugin that needs more
+pages puts a group of them on the second function key ("key": 2 on those pages): each key's pages have their own tabs,
+because nothing on a page can switch to another key's. Up to 6 tabs fit the header; with 7 or 8 it shows 5 around
 the current page and arrows to step to the next and previous page.
 
 Rules this layout enforces (docs/ui-banks.md):
@@ -55,11 +57,12 @@ QLINK_PAD = 3
 MAX_BANKS = 3
 MAX_PER_BANK = 4
 MAX_SUBPAGES = 8                            # sub-pages per function key on the MPC
+MAX_KEYS = 4                                # function keys the pages may use
 
 WIDGETS = ("knob", "switch", "menu", "empty")
 CONTROL_KEYS = ("param", "widget", "visibleWhen", "polarity")
 BANK_KEYS = ("name", "controls")
-PAGE_KEYS = ("name", "banks", "background", "side", "art")
+PAGE_KEYS = ("name", "banks", "background", "side", "art", "key")
 UI_KEYS = ("layout", "pages", "style", "kit", "header", "background", "side", "internal", "mpe")
 HEADER_KEYS = ("title", "image")
 
@@ -94,8 +97,9 @@ class Bank:
 
 
 class Page:
-    def __init__(self, name, banks, background="", side="", art=()):
+    def __init__(self, name, banks, background="", side="", art=(), key=0):
         self.name, self.banks, self.background, self.side, self.art = name, banks, background, side, list(art)
+        self.key = key                          # its function key, from 0
 
     @property
     def controls(self):
@@ -182,9 +186,6 @@ def load(data, path, table, mpe_spec):
     if not isinstance(pages_spec, list) or not pages_spec:
         fail(path, '"pages" must be a non-empty array of pages ({"name": "OSC", "banks": [...]})')
     mpe_on = mpe_spec is not None and data.get("mpe", True) is not False
-    if len(pages_spec) > MAX_SUBPAGES:
-        fail(path, "%d pages; the banks layout has at most %d." % (len(pages_spec), MAX_SUBPAGES),
-             "Merge pages: every page is one task, and a page holds three banks of four.")
 
     pages = []
     for pi, ps in enumerate(pages_spec):
@@ -197,6 +198,13 @@ def load(data, path, table, mpe_spec):
             fail(where, '"name" (the tab label) is required')
         if len(name) > 8:
             fail(where, 'tab name "%s" is longer than 8 characters' % name)
+        key = ps.get("key", 1)
+        last = pages[-1].key + 1 if pages else 1
+        if not isinstance(key, int) or isinstance(key, bool) or not 1 <= key <= MAX_KEYS:
+            fail(where, '"key" is the function key the page is on, 1 to %d' % MAX_KEYS)
+        if key not in ((last, last + 1) if pages else (1,)):
+            fail(where, '"key": %d after a page on key %d. The first pages are on key 1, and a group moves on one key at a time.'
+                 % (key, last))
         banks_spec = ps.get("banks")
         if not isinstance(banks_spec, list) or not banks_spec:
             fail(where, '"banks" must be a non-empty array of banks ({"name": "Filter", "controls": [...]})')
@@ -222,7 +230,11 @@ def load(data, path, table, mpe_spec):
             banks.append(Bank(bname, controls + [Control("empty")] * (MAX_PER_BANK - len(controls))))
         art = [G.parse_art(a, table, "%s.art[%d]" % (where, ai)) for ai, a in enumerate(ps.get("art", []))]
         pages.append(Page(name, banks, picture(ps.get("background", data.get("background")), where, "background"),
-                          picture(ps.get("side", data.get("side")), where, "side"), art))
+                          picture(ps.get("side", data.get("side")), where, "side"), art, key - 1))
+    for group in key_groups(pages):
+        if len(group) > MAX_SUBPAGES:
+            fail(path, "%d pages on function key %d; it holds at most %d." % (len(group), group[0].key + 1, MAX_SUBPAGES),
+                 'Merge pages (a page holds three banks of four), or give the last group of them "key": %d.' % (group[0].key + 2))
 
     # Every parameter is on a page, or declared internal.
     internal = data.get("internal", [])
@@ -332,12 +344,22 @@ def tab_strip(pages, current, n_sub, style):
     return out
 
 
-def mpe_own_key(pages):
-    """True when the pages fill the first function key, so the MPE page goes on the second one."""
-    return len(pages) >= MAX_SUBPAGES
+def key_groups(pages):
+    """The pages of each function key, in order."""
+    return [[p for p in pages if p.key == k] for k in range(pages[-1].key + 1)]
+
+
+def mpe_place(pages):
+    """(function key, sub-page) of the MPE page: after the pages of the first key with room, else on a key of its own."""
+    groups = key_groups(pages)
+    for k, group in enumerate(groups):
+        if len(group) < MAX_SUBPAGES:
+            return k, len(group)
+    return len(groups), 0
 
 
 def page_children(pages, pi, n_sub, style, header, title, mpe):
+    """Page `pi` of one function key's `pages`. `mpe`: only when the MPE page is on that key, the one its button can open."""
     page = pages[pi]
     kids = []
     if page.side:
@@ -376,7 +398,7 @@ def page_children(pages, pi, n_sub, style, header, title, mpe):
                 for i in range(n):
                     kids.append(hit_button("%s seg %d tap" % (c.param.name, i), i, n, segs[i],
                                            remap=[("Data", c.param.handle)], invalidating=inv, show_invalid="Hide"))
-    if mpe and not mpe_own_key(pages):          # on its own function key the page has no button: that key opens it
+    if mpe:
         kids += G.mpe_button_entries(mpe, style, MPE_POS, sub=len(pages), n_subtabs=n_sub)
     return kids
 
@@ -390,8 +412,8 @@ def qlink_rects(page):
 
 
 def build_tui(pages, params, style, header, title, mpe):
-    own_key = mpe_own_key(pages)
-    n_sub = len(pages) + (1 if mpe and not own_key else 0)
+    groups = key_groups(pages)
+    mpe_key, mpe_sub = mpe_place(pages) if mpe else (-1, 0)
     used = []
     for pg in pages:
         for c in pg.controls:
@@ -415,18 +437,20 @@ def build_tui(pages, params, style, header, title, mpe):
     replacements = [obj(("key", "Parameter %d" % i), ("value", v)) for i, v in sorted(strings.items())]
 
     tabs = []
-    for pi, pg in enumerate(pages):
-        kids = page_children(pages, pi, n_sub, style, header, title, mpe)
-        tabs.append(obj(("version", 1), ("tabName", pg.name), ("fnKeyIndex", 0), ("fnKeySubIndex", pi),
+    for pg in pages:
+        group = groups[pg.key]
+        pi, here = group.index(pg), mpe if pg.key == mpe_key else None
+        kids = page_children(group, pi, len(group) + (1 if here else 0), style, header, title, here)
+        tabs.append(obj(("version", 1), ("tabName", pg.name), ("fnKeyIndex", pg.key), ("fnKeySubIndex", pi),
                         ("componentDefinition", component_definition([], kids, style["background"], bg_image=pg.background)),
                         ("qlinkBoundsData", qlink_rects(pg))))
     if mpe:
+        n_sub = mpe_sub + 1
         kids, rects, _q = G.mpe_tab(mpe, style, n_sub)
-        if own_key:                             # nothing to go back to: the first function key returns to the pages
+        if mpe_sub == 0:                        # on its own: nothing to go back to, the first function key returns to the pages
             back = G.mpe_nav(n_sub)
             kids = [k for k in kids if k not in back]
-        tabs.append(obj(("version", 1), ("tabName", G.MPE_TAB_NAME), ("fnKeyIndex", 1 if own_key else 0),
-                        ("fnKeySubIndex", 0 if own_key else len(pages)),
+        tabs.append(obj(("version", 1), ("tabName", G.MPE_TAB_NAME), ("fnKeyIndex", mpe_key), ("fnKeySubIndex", mpe_sub),
                         ("componentDefinition", component_definition([], kids, style["background"])),
                         ("qlinkBoundsData", rects)))
     page_data = obj(
@@ -441,19 +465,20 @@ def build_tui(pages, params, style, header, title, mpe):
 
 def build_qlinks(pages, params, mpe):
     entries = []
-    for pi, pg in enumerate(pages):
+    for pg in pages:
+        pi = key_groups(pages)[pg.key].index(pg)
         assigned = {}
         for bi, bank in enumerate(pg.banks):
             for ci, c in enumerate(bank.controls):
                 if c.param is not None:
                     assigned[G.slot_qlink(bi, ci)] = c.param.index
         qmap = G.Obj(("Q-Link %d" % q, assigned.get(q, -1)) for q in range(1, 17))
-        entries.append(obj(("Tab", 1), ("SubTab", pi + 1), ("Bank Direction", "RowTopDown"), ("Q-Links", qmap)))
+        entries.append(obj(("Tab", pg.key + 1), ("SubTab", pi + 1), ("Bank Direction", "RowTopDown"), ("Q-Links", qmap)))
     if mpe:
         _c, _r, q = G.mpe_tab(mpe, {"accent": "0", "text": "0", "background": "0", "muted": "0"})
         qmap = G.Obj(("Q-Link %d" % n, q[n].index if n in q else -1) for n in range(1, 17))
-        tab, sub = (2, 1) if mpe_own_key(pages) else (1, len(pages) + 1)
-        entries.append(obj(("Tab", tab), ("SubTab", sub), ("Bank Direction", "Column"), ("Q-Links", qmap)))
+        key, sub = mpe_place(pages)
+        entries.append(obj(("Tab", key + 1), ("SubTab", sub + 1), ("Bank Direction", "Column"), ("Q-Links", qmap)))
     first16 = sorted(p.index for p in params)[:16]
     program = G.Obj(("Q-Link %d" % (q + 1), first16[q] if q < len(first16) else -1) for q in range(16))
     return obj(("version", 4),
@@ -504,7 +529,7 @@ def generate(data, ui_path, params, table, mpe_spec, out_dir, assets_dir=None, q
         f.write(G.dump_json(qlinks) + "\n")
     if not quiet:
         n = sum(1 for pg in pages for c in pg.controls if c.param is not None)
-        print("gen_ui: wrote %s and %s (banks layout: %d page%s as sub-pages of the first function key, %d controls%s, kit %s)"
-              % (tui_path, q_path, len(pages), "" if len(pages) == 1 else "s", n,
+        print("gen_ui: wrote %s and %s (banks layout: %d page%s on %d function key%s, %d controls%s, kit %s)"
+              % (tui_path, q_path, len(pages), "" if len(pages) == 1 else "s", pages[-1].key + 1, "" if pages[-1].key == 0 else "s", n,
                  ", MPE page" if mpe else "", kit["theme"]))
     return tui_path, q_path
