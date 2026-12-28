@@ -24,6 +24,10 @@ a host has handed over any audio, it plays the host's pads only: an empty pad is
 repeats or slices, and its Kit knob reads "Host". Trims, chops and recordings are the host's to make;
 to change a pad, send it again (pads already sounding keep playing).
 
+**Chromatic Sample Player**: slots 0-127 are recordings, the slot being the MIDI note each was recorded at; slots 128-255
+are loop points for root (slot - 128), sent as one channel of two values, start and end as fractions of the recording.
+Its README has the details.
+
 ## The two exports (C++, in the wasm wrapper)
 
 ```cpp
