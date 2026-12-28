@@ -382,6 +382,14 @@ struct MpePerformance
     float arpPressDepth = 0.0f, arpSlideDepth = 0.0f;   // 0..1
 };
 
+// One pad of a drum kit (Plugin::drumPads(); the pads themselves are in mpc_drums.h).
+struct DrumPad
+{
+    const char* name;       // what this kit calls it: "Low Conga" on the Perc 2 pad
+    const char* voice;      // the voice whose controls shape it, as its parameter names begin: "SN"
+    bool own;               // false: a stand-in made from another pad's voice
+};
+
 // ---------------------------------------------------------------------------
 // The base class
 // ---------------------------------------------------------------------------
@@ -414,6 +422,8 @@ public:
     { (void)slot; (void)channels; (void)numChannels; (void)numFrames; (void)sampleRate; return false; }
     // Optional: custom value text. Return false to use the default formatting.
     virtual bool formatValue(int index, float plainValue, std::string& out) { (void)index; (void)plainValue; (void)out; return false; }
+    // Drum kits: 16 entries, the standard pads as this kit names them (mpc_drums.h). nullptr: not a drum kit.
+    virtual const DrumPad* drumPads() const { return nullptr; }
 
     // ----- parameter declaration (call from your constructor) --------------
     int addParam(const Param& p)
