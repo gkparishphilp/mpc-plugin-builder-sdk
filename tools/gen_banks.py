@@ -62,7 +62,7 @@ MAX_SUBPAGES = 8                            # sub-pages per function key on the 
 MAX_KEYS = 4                                # function keys the pages may use
 
 WIDGETS = ("knob", "switch", "menu", "hold", "tap", "empty")
-CONTROL_KEYS = ("param", "widget", "visibleWhen", "polarity")
+CONTROL_KEYS = ("param", "widget", "visibleWhen", "polarity", "liveText")
 BANK_KEYS = ("name", "controls")
 PAGE_KEYS = ("name", "banks", "background", "side", "art", "key")
 UI_KEYS = ("layout", "pages", "style", "kit", "header", "background", "side", "internal", "mpe")
@@ -76,8 +76,9 @@ HOLD_BOX = (16, 48, 216, 80)
 
 
 class Control:
-    def __init__(self, widget, param=None, visible=None, polarity="auto"):
+    def __init__(self, widget, param=None, visible=None, polarity="auto", live=False):
         self.widget, self.param, self.visible, self.polarity = widget, param, visible, polarity
+        self.live = live                        # its value names change while it runs: never write them into the page
 
     @property
     def bipolar(self):
@@ -95,7 +96,7 @@ class Control:
             return "bhold"
         if self.widget == "tap":
             return "btap"
-        return ("bknobBi" if self.bipolar else "bknobUni") + ("Menu" if self.param.is_discrete else "")
+        return ("bknobBi" if self.bipolar else "bknobUni") + ("Menu" if self.param.is_discrete and not self.live else "")
 
 
 class Bank:
@@ -144,7 +145,12 @@ def parse_control(spec, table, where):
     if "param" not in spec:
         fail(where, 'a control needs "param" (use "empty" for a blank slot)')
     p = table.lookup(spec["param"], where)
-    widget = widget or default_widget(p)
+    live = spec.get("liveText", False)
+    if not isinstance(live, bool):
+        fail(where, '"liveText" must be true or false')
+    widget = widget or ("knob" if live else default_widget(p))
+    if live and widget != "knob":
+        fail(where, '"liveText" is for a "knob": a %s shows a fixed list of names.' % widget)
     if widget not in WIDGETS:
         hint = {"fader": 'Use "knob": in the banks layout everything that is dialled is a knob.',
                 "slider": 'Use "knob": the generic slider is not part of the banks layout.',
@@ -172,7 +178,7 @@ def parse_control(spec, table, where):
     if polarity not in G.POLARITIES:
         fail(where, '"polarity" must be one of %s' % ", ".join('"%s"' % x for x in G.POLARITIES))
     visible = G.parse_visible_when(spec["visibleWhen"], table, where) if "visibleWhen" in spec else None
-    return Control(widget, p, visible, polarity)
+    return Control(widget, p, visible, polarity, live)
 
 
 def picture(value, where, what):
@@ -472,7 +478,8 @@ def build_tui(pages, params, style, header, title, mpe):
         for c in pg.controls:
             for p in ([c.param] if c.param is not None else []) + ([c.visible[0]] if c.visible else []):
                 referenced[p.index] = p
-    strings = {i: list(p.choices) for i, p in referenced.items() if p.is_discrete}
+    live = {c.param.index for pg in pages for c in pg.controls if c.live}
+    strings = {i: list(p.choices) for i, p in referenced.items() if p.is_discrete and i not in live}
     if mpe:
         strings.update(G.mpe_replacements(mpe))
     replacements = [obj(("key", "Parameter %d" % i), ("value", v)) for i, v in sorted(strings.items())]

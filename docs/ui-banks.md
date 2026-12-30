@@ -82,7 +82,7 @@ Start a project with it using `python tools/new_plugin.py "Name" --vendor "..." 
 | `pages[].key` | The function key the page is on, 1 (the default) to 4. Pages stay in order: the first ones on key 1, then a group on key 2. |
 | `pages[].banks[]` | 1–3 banks: `{"name": "...", "controls": [...]}`, with 1–4 controls each. |
 | `pages[].background`, `pages[].side`, `pages[].art` | Per-page overrides of the background and side panel, and pictures (`ui-guide.md`, "Pictures on a page"). |
-| controls | A parameter name, `"empty"`, or `{"param": "...", "widget": "knob" \| "switch" \| "menu" \| "hold" \| "tap", "polarity": ..., "visibleWhen": ...}`. |
+| controls | A parameter name, `"empty"`, or `{"param": "...", "widget": "knob" \| "switch" \| "menu" \| "hold" \| "tap", "polarity": ..., "visibleWhen": ...}`. Add `"liveText": true` to a stepped parameter whose value names depend on another one (a Mode that means something else for each engine): it becomes a knob that shows the plugin's own text, instead of a menu with a fixed list. |
 | `mpe` | `false` leaves out the MPE page of an MPE instrument. Otherwise the MPE button sits at the right of the header (with 8 pages on every key, the MPE page has a function key of its own instead). |
 
 ## 3. For the designer
