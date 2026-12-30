@@ -914,6 +914,21 @@ static std::string sdkDescribe(AEffect* e)
     return std::string(static_cast<const char*>(ptr), (size_t)n);
 }
 
+// Whether parameter i is momentary (a hold button, left out of saved state on purpose), and its default, 0..1.
+static bool isMomentary(const std::string& json, int i, float& def)
+{
+    const size_t a = json.find("{\"index\":" + std::to_string(i) + ",");
+    if (a == std::string::npos) return false;
+    size_t end = json.find("{\"index\":", a + 1);
+    if (end == std::string::npos) end = json.find("],\"programs\"", a);
+    const std::string one = json.substr(a, end == std::string::npos ? end : end - a);
+    if (one.find("\"momentary\":true") == std::string::npos) return false;
+    auto num = [&one](const char* key) { const size_t k = one.find(key); return k == std::string::npos ? 0.0f : (float)std::atof(one.c_str() + k + std::strlen(key)); };
+    const float lo = num("\"min\":"), hi = num("\"max\":");
+    def = hi > lo ? (num("\"default\":") - lo) / (hi - lo) : 0.0f;
+    return true;
+}
+
 static int runDescribe(const std::string& path)
 {
     Report rep;
@@ -1580,10 +1595,21 @@ static int runTest(const std::string& path, const TestOptions& opt)
             VstIntPtr ok = disp(e, effSetChunk, 0, n, saved.data());
             r.run("render (after effSetChunk)", 2.0 * opt.block / opt.sr, opt.block, none, !instrument, false, false, nullptr);
             int bad = 0, quant = 0, meters = 0;
+            const std::string described = sdkDescribe(e);
             std::string meterNames;
             for (int i = 0; i < numParams; ++i)
             {
                 float now = getParam(e, i);
+                float def = 0.0f;
+                if (isMomentary(described, i, def))
+                {
+                    if (std::fabs(now - def) <= 1e-4f)
+                        rep.pass("param %d \"%s\" is momentary: not saved, and back at its default after a state load", i, p.paramNames[(size_t)i].c_str());
+                    else
+                        rep.fail("param %d \"%s\" is momentary, but a state load left it at %.5f instead of its default %.5f", i,
+                                 p.paramNames[(size_t)i].c_str(), (double)now, (double)def);
+                    continue;
+                }
                 if (std::fabs(now - savedVals[(size_t)i]) <= 1e-4f) continue;
                 if (getStr(e, effGetParamDisplay, i) == savedText[(size_t)i]) { ++quant; continue; }
                 if (disp(e, effCanBeAutomated, i) == 0)

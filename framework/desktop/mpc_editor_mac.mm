@@ -92,7 +92,9 @@ struct Widget
 // can tell which pill of a row it landed on.
 struct Control
 {
-    enum Kind { kTurn, kPress };
+    // kHold: on while the mouse is down, off when it lifts (the MPC's ResetOnGestureEnd modifier).
+    // kPage: goes to another page (a button on the MPC's CurrentSubTab handle; the banks layout's tabs).
+    enum Kind { kTurn, kPress, kHold, kPage };
     Kind   kind = kTurn;
     NSRect bounds = NSZeroRect;
     int    param = -1;
@@ -105,6 +107,8 @@ struct Tab
 {
     NSString* name = nil;
     NSColor*  background = nil;
+    NSImage*  backgroundImage = nil;
+    int firstOfKey = 0;           // index of the first page on the same function key: sub-pages count from there
     std::vector<Widget> widgets;
     std::vector<Control> controls;
 };
@@ -145,6 +149,9 @@ int parameterFromHandle(NSString* handle)
     if (handle == nil || ![handle hasPrefix:@"Parameter "]) return -1;
     return [handle substringFromIndex:10].intValue;
 }
+
+// "ResetOnGestureEnd/Parameter 11": a momentary control.
+NSString* const kMomentary = @"ResetOnGestureEnd/";
 
 // "0.0", "-6", "+35" yes; "1/8D", "Ping-Pong", "Instant" no.
 bool looksNumeric(NSString* s)
@@ -188,12 +195,18 @@ public:
             if ([d[@"key"] isKindOfClass:NSString.class] && [d[@"value"] isKindOfClass:NSDictionary.class])
                 definitions_[d[@"key"]] = d[@"value"];
 
+        int lastKey = -1;
         for (NSDictionary* tabNode in page[@"tabs"])
         {
             Tab tab;
             tab.name = [tabNode[@"tabName"] isKindOfClass:NSString.class] ? tabNode[@"tabName"] : @"";
             NSDictionary* def = tabNode[@"componentDefinition"];
             tab.background = colourFromString(def[@"backgroundData"][@"unfocussed"][@"colour"], NSColor.blackColor);
+            tab.backgroundImage = imageNamed(def[@"backgroundData"][@"unfocussed"][@"image"]);
+            const int key = [tabNode[@"fnKeyIndex"] intValue];
+            tab.firstOfKey = (int)out.tabs.size();
+            if (!out.tabs.empty() && key == lastKey) tab.firstOfKey = out.tabs.back().firstOfKey;
+            lastKey = key;
             addChildren(def, NSZeroPoint, nil, tab.widgets, tab.controls, 0);
             out.tabs.push_back(tab);
             // The tab is as big as its background picture; every skin in the SDK is 1280 x 628.
@@ -268,10 +281,13 @@ private:
             Widget w;
             w.conditions = conds;
             if (!buildPrimitive(type, data, r, mapping, w)) continue;
-            if (w.kind == Widget::kButton && w.param >= 0)
+            NSString* handle = w.kind == Widget::kButton ? handleOf(data, mapping) : nil;
+            const bool page = [handle isEqualToString:@"CurrentSubTab"], hold = [handle hasPrefix:kMomentary];
+            if (hold) w.param = parameterFromHandle([handle substringFromIndex:kMomentary.length]);
+            if (w.kind == Widget::kButton && (w.param >= 0 || page))
             {
                 Control c;
-                c.kind = Control::kPress;
+                c.kind = page ? Control::kPage : hold ? Control::kHold : Control::kPress;
                 c.bounds = r;
                 c.param = w.param;
                 c.buttonId = w.buttonId;
@@ -327,13 +343,15 @@ private:
         return false;
     }
 
-    int paramOf(NSDictionary* data, NSDictionary* mapping)
+    NSString* handleOf(NSDictionary* data, NSDictionary* mapping)
     {
         NSString* handle = data[@"handleName"];
-        if (![handle isKindOfClass:NSString.class]) return -1;
+        if (![handle isKindOfClass:NSString.class]) return nil;
         NSString* resolved = mapping[handle];
-        return parameterFromHandle(resolved != nil ? resolved : handle);
+        return resolved != nil ? resolved : handle;
     }
+
+    int paramOf(NSDictionary* data, NSDictionary* mapping) { return parameterFromHandle(handleOf(data, mapping)); }
 
     void applyTextStyle(NSDictionary* style, Widget& w)
     {
@@ -449,6 +467,7 @@ private:
     CGFloat _tabBarHeight;
     std::vector<float> _shown;      // the parameter values the picture on screen was drawn from
     int     _dragParam;             // the knob being turned, or -1
+    int     _heldParam;             // the hold button under the mouse, or -1
     float   _dragStartValue;
     CGFloat _dragStartY;
 }
@@ -463,6 +482,7 @@ private:
     _tabBarHeight = 60.0;
     _shown.assign((size_t)(host.numParams > 0 ? host.numParams : 0), -1.0f);
     _dragParam = -1;
+    _heldParam = -1;
     _dragStartValue = 0.0f;
     _dragStartY = 0.0;
     return self;
@@ -557,6 +577,8 @@ private:
 
     [(tab.background != nil ? tab.background : NSColor.blackColor) setFill];
     NSRectFill(self.bounds);
+    [tab.backgroundImage drawInRect:NSMakeRect(0, 0, _skin.width, _skin.height) fromRect:NSZeroRect
+                          operation:NSCompositingOperationSourceOver fraction:1.0 respectFlipped:YES hints:nil];
 
     for (const Widget& w : tab.widgets)
     {
@@ -578,7 +600,7 @@ private:
             case Widget::kButton:
             {
                 const float v = [self valueOf:w.param];
-                int steps = _host.getSteps != nullptr ? _host.getSteps(_host.ctx, w.param) : 0;
+                int steps = w.param >= 0 && _host.getSteps != nullptr ? _host.getSteps(_host.ctx, w.param) : 0;
                 if (steps < 2) steps = w.buttonsInGroup;
                 const int selected = (int)std::lround(v * (steps > 1 ? steps - 1 : 1));
                 NSImage* img = (selected == w.buttonId) ? w.image : w.imageOff;
@@ -716,6 +738,18 @@ private:
 
     const Control* c = [self controlAt:p];
     if (c == nullptr) return;
+    if (c->kind == Control::kPage)
+    {
+        const int hit = _skin.tabs[(size_t)_tab].firstOfKey + c->buttonId;
+        if (hit >= 0 && hit < (int)_skin.tabs.size()) { _tab = hit; self.needsDisplay = YES; }
+        return;
+    }
+    if (c->kind == Control::kHold)
+    {
+        _heldParam = c->param;
+        [self setValue:(float)c->buttonId / (float)(c->buttonsInGroup > 1 ? c->buttonsInGroup - 1 : 1) of:_heldParam];
+        return;
+    }
     if (c->kind == Control::kPress)
     {
         int steps = _host.getSteps != nullptr ? _host.getSteps(_host.ctx, c->param) : 0;
@@ -754,6 +788,15 @@ private:
 {
     (void)event;
     _dragParam = -1;
+    if (_heldParam >= 0) [self setValue:0.0f of:_heldParam];
+    _heldParam = -1;
+}
+
+// The window can close with the mouse still down (a shortcut in the host): let go of the button then too.
+- (void)viewWillMoveToWindow:(NSWindow*)window
+{
+    if (window == nil && _heldParam >= 0) { [self setValue:0.0f of:_heldParam]; _heldParam = -1; }
+    [super viewWillMoveToWindow:window];
 }
 
 // A scroll over a control nudges it, which is what people try first.

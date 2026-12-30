@@ -54,7 +54,7 @@ import struct
 import sys
 import zlib
 
-KIT_VERSION = 9                     # bump when any asset changes, so cached kits re-render
+KIT_VERSION = 11                    # bump when any asset changes, so cached kits re-render
 
 # --------------------------------------------------------------------------------------------
 # Colours
@@ -633,6 +633,7 @@ def mpe_assets():
 BANK_TAB = (108, 48)            # an inactive tab; the active one is 16 px taller and joins the header's bottom edge
 BANK_SEGMENTS = {2: 105, 3: 68, 4: 49}   # 216 px across with 6 px gaps, 56 tall: never under the 48 px minimum
 BANK_MENU = (216, 84)
+BANK_HOLD = (216, 80)           # a hold-down button: as wide as the slot's other controls, tall enough to play
 
 
 def over_rows(base, top, ox=0, oy=0):
@@ -732,6 +733,9 @@ def bank_assets():
         t["bank_seg%d_on" % n] = (lambda th, w=w: render_button(th, True, w, 56, led=False)[0], (w, 56), 1)
         t["bank_seg%d_off" % n] = (lambda th, w=w: render_button(th, False, w, 56, led=False)[0], (w, 56), 1)
     t["bank_menu"] = (lambda th: render_bank_menu(th), BANK_MENU, 1)
+    for state in ("on", "off"):
+        t["bank_hold_%s" % state] = (lambda th, s=state: render_button(th, s == "on", *BANK_HOLD, led=False)[0], BANK_HOLD, 1)
+    t["bank_tap"] = (lambda th: render_button(th, False, *BANK_HOLD, led=False)[0], BANK_HOLD, 1)
     return t
 
 

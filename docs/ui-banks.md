@@ -35,6 +35,11 @@ Start a project with it using `python tools/new_plugin.py "Name" --vendor "..." 
    - `switch` (segment buttons) for 2–4 short choices. Each label fits a segment: at most 10 characters for 2
      choices, 6 for 3, 4 for 4.
    - `menu` for anything longer.
+   - `hold` for an on/off parameter that is on only while a finger is on it: a dub throw, a momentary brake. Turning
+     its Q-Link latches it. Declare the parameter `saved = false`, so a project never loads with it held. The layout
+     never picks this one for you.
+   - `tap` for an on/off parameter where every change does something, whichever way it goes: add a layer, reseed a
+     pattern. Each tap flips it, and so does turning its Q-Link past halfway. The layout never picks this one either.
 
    Leave `"widget"` out and the layout picks one by these rules. Faders, generic sliders and text slots are not part
    of the layout.
@@ -77,7 +82,7 @@ Start a project with it using `python tools/new_plugin.py "Name" --vendor "..." 
 | `pages[].key` | The function key the page is on, 1 (the default) to 4. Pages stay in order: the first ones on key 1, then a group on key 2. |
 | `pages[].banks[]` | 1–3 banks: `{"name": "...", "controls": [...]}`, with 1–4 controls each. |
 | `pages[].background`, `pages[].side`, `pages[].art` | Per-page overrides of the background and side panel, and pictures (`ui-guide.md`, "Pictures on a page"). |
-| controls | A parameter name, `"empty"`, or `{"param": "...", "widget": "knob" \| "switch" \| "menu", "polarity": ..., "visibleWhen": ...}`. |
+| controls | A parameter name, `"empty"`, or `{"param": "...", "widget": "knob" \| "switch" \| "menu" \| "hold" \| "tap", "polarity": ..., "visibleWhen": ...}`. |
 | `mpe` | `false` leaves out the MPE page of an MPE instrument. Otherwise the MPE button sits at the right of the header (with 8 pages on every key, the MPE page has a function key of its own instead). |
 
 ## 3. For the designer
@@ -98,6 +103,8 @@ picture there replaces the generated one with the same name.
 | `bank_panel.png` | 992 × 176 | A bank: a translucent panel with a 30 px name strip at the top. The bank's name is drawn over the strip in the accent colour. |
 | `knob_uni.png`, `knob_bi.png` | 90 × 90, 127 frames stacked vertically | The knob as a film strip, frame 0 at the minimum. `_bi` fills from the centre. |
 | `bank_seg2_on/off.png`, `bank_seg3_...`, `bank_seg4_...` | 105, 68, 49 × 56 | Switch segments for 2, 3 and 4 choices. The labels are drawn over them. |
+| `bank_hold_on.png`, `bank_hold_off.png` | 216 × 80 | The hold button, pressed and at rest. The word HOLD is drawn over it. |
+| `bank_tap.png` | 216 × 80 | The tap button (one picture: neither value means "on"). The word TAP is drawn over it. |
 | `bank_menu.png` | 216 × 84 | The menu box, with its chevron. The name and value are drawn over it. |
 
 The text uses Titillium Web, in the kit's text and muted colours: names 24 px bold, values 32 px, tabs and bank names

@@ -192,7 +192,8 @@ struct Param
     bool  logarithmic = false;
     int   decimals = 2;
     bool  automatable = true;
-    bool  saved = true;      // false for a value the plugin writes itself (a meter): kept out of saved state
+    bool  saved = true;      // false for a value the plugin writes itself (a meter): kept out of saved state.
+                             // Also for a momentary control (a hold button): loading a state puts it back to its default
     std::vector<std::string> choices;   // for Kind::Choice
 
     // --- mapping between the 0..1 host range and real ("plain") values -------
@@ -681,6 +682,9 @@ public:
         uint32_t version = 0, n = 0;
         if (!getU32(version) || !getU32(n)) return false;
         const uint8_t locked = mpeLockedGroups();
+        // A momentary control (a hold button) is not in the state: one latched on now must not carry into it.
+        for (int i = 0; i < numParams(); ++i)
+            if (!params_[(size_t)i].saved && params_[(size_t)i].automatable) set(i, params_[(size_t)i].def);
         for (uint32_t k = 0; k < n; ++k)
         {
             if (pos >= size) return false;
@@ -793,7 +797,9 @@ public:
                 j += ",\"decimals\":"; num(pr.decimals);
                 j += ",\"choices\":[";
                 for (size_t c = 0; c < pr.choices.size(); ++c) { if (c) j += ','; str(pr.choices[c]); }
-                j += "]}";
+                j += "]";
+                if (pr.automatable && !pr.saved) j += ",\"momentary\":true";   // a hold button: see Param::saved
+                j += "}";
             }
             j += "],\"programs\":[";
             for (size_t k = 0; k < programs_.size(); ++k)

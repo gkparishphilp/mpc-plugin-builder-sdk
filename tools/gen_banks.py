@@ -17,7 +17,9 @@ the current page and arrows to step to the next and previous page.
 Rules this layout enforces (docs/ui-banks.md):
 - a bank is one related set of at most four controls; a page has at most three banks
 - every parameter is on a page, unless ui.json names it in "internal" (saved, automatable, never shown)
-- widgets: "knob" for anything dialled, "switch" for 2-4 choices, "menu" for longer lists; nothing else
+- widgets: "knob" for anything dialled, "switch" for 2-4 choices, "menu" for longer lists, "hold" for an on/off that is
+  on only while a finger is on it (a throw, a momentary brake), "tap" for an on/off whose every change does
+  something (add a layer, reseed); nothing else
 
 gen_ui.py calls generate() when ui.json has "layout": "banks"; the rest of gen_ui's ui.json keys keep their meaning
 where they apply ("kit", "style", "pages[].background", "pages[].art", "mpe": false).
@@ -59,7 +61,7 @@ MAX_PER_BANK = 4
 MAX_SUBPAGES = 8                            # sub-pages per function key on the MPC
 MAX_KEYS = 4                                # function keys the pages may use
 
-WIDGETS = ("knob", "switch", "menu", "empty")
+WIDGETS = ("knob", "switch", "menu", "hold", "tap", "empty")
 CONTROL_KEYS = ("param", "widget", "visibleWhen", "polarity")
 BANK_KEYS = ("name", "controls")
 PAGE_KEYS = ("name", "banks", "background", "side", "art", "key")
@@ -70,6 +72,7 @@ KNOB = 90                                   # the kit's knob film strip
 SEG_W = {2: 105, 3: 68, 4: 49}              # make_ui_kit.BANK_SEGMENTS
 SEG_GAP, SEG_Y, SEG_H = 6, 50, 56
 MENU_BOX = (16, 30, 216, 84)
+HOLD_BOX = (16, 48, 216, 80)
 
 
 class Control:
@@ -88,6 +91,10 @@ class Control:
             return "bswitch%d" % len(self.param.choices)
         if self.widget == "menu":
             return "bmenu"
+        if self.widget == "hold":
+            return "bhold"
+        if self.widget == "tap":
+            return "btap"
         return ("bknobBi" if self.bipolar else "bknobUni") + ("Menu" if self.param.is_discrete else "")
 
 
@@ -152,6 +159,13 @@ def parse_control(spec, table, where):
             fail(where, '"%s" has a choice label too long for a %d-way switch (at most %d characters each): %s.'
                  % (p.name, len(p.choices), SEG_CHARS[len(p.choices)], ", ".join('"%s"' % c for c in p.choices)),
                  'Use "menu", or leave "widget" out and the layout picks it.')
+    # (An on/off whose text does not depend on its value, such as "3 layers", is described as continuous: let it by.)
+    if widget == "tap" and p.is_discrete and len(p.choices) != 2:
+        fail(where, '"tap" needs an on/off parameter; "%s" is not one.' % p.name,
+             "Every tap flips the parameter, and the plugin acts on the change, whichever way it goes.")
+    if widget == "hold" and (not p.is_discrete or len(p.choices) != 2):
+        fail(where, '"hold" needs an on/off parameter; "%s" is not one.' % p.name,
+             "A hold button is On while a finger is on it and goes back to the parameter's default when it lifts.")
     if widget == "menu" and not p.is_discrete:
         fail(where, '"menu" needs a choice parameter; "%s" is kind "%s". Use "knob".' % (p.name, p.kind))
     polarity = spec.get("polarity", "auto")
@@ -313,6 +327,15 @@ def definitions(style, used, menu_overlay="menu overlay"):
             acts = [q_link, action("Mouse Down", "Show Overlay", "Data", menu_overlay),
                     action("Enter Pressed", "Show Overlay", "Data", menu_overlay)]
             defs.append((name, component_definition(acts, kids, "00000000")))
+        elif name == "bhold":
+            kids = [focus, show("name", "Label", label_data("Name", muted, 24.0, "left", None, "Bold"), "16 8 216 34"),
+                    show("button", "Button", button_data("bank_hold_on.png", "bank_hold_off.png", 1, 2), "%d %d %d %d" % HOLD_BOX)]
+            defs.append((name, component_definition([q_link], kids, "00000000")))
+        elif name == "btap":
+            # One picture for both states: the parameter flips on every tap, and neither value means "on".
+            kids = [focus, show("name", "Label", label_data("Name", muted, 24.0, "left", None, "Bold"), "16 8 216 34"),
+                    image("button", "bank_tap.png", "%d %d %d %d" % HOLD_BOX)]
+            defs.append((name, component_definition([q_link], kids, "00000000")))
     return defs
 
 
@@ -398,6 +421,24 @@ def page_children(pages, pi, n_sub, style, header, title, mpe):
                 for i in range(n):
                     kids.append(hit_button("%s seg %d tap" % (c.param.name, i), i, n, segs[i],
                                            remap=[("Data", c.param.handle)], invalidating=inv, show_invalid="Hide"))
+            elif c.widget == "tap":
+                hx, hy, hw, hh = HOLD_BOX
+                b = "%d %d %d %d" % (sx + hx, sy + hy, hw, hh)
+                kids.append(entry("%s caption" % c.param.name, "Label",
+                                  label_data("Text", style["text"], 28.0, "horizontallyCentred verticallyCentred", "TAP", "Bold"),
+                                  b, "No", "Hide", "Always", remap=[("Data", c.param.handle)], invalidating=inv))
+                kids.append(hit_button("%s tap" % c.param.name, 1, 1, b,
+                                       remap=[("Data", c.param.handle)], invalidating=inv, show_invalid="Hide"))
+            elif c.widget == "hold":
+                # The tap goes through ResetOnGestureEnd: On while the finger is down, back to the default when it lifts.
+                # The Q-Link drives the parameter itself, so turning the knob latches it.
+                hx, hy, hw, hh = HOLD_BOX
+                b = "%d %d %d %d" % (sx + hx, sy + hy, hw, hh)
+                kids.append(entry("%s caption" % c.param.name, "Label",
+                                  label_data("Text", style["text"], 28.0, "horizontallyCentred verticallyCentred", "HOLD", "Bold"),
+                                  b, "No", "Hide", "Always", remap=[("Data", c.param.handle)], invalidating=inv))
+                kids.append(hit_button("%s hold" % c.param.name, 1, 2, b,
+                                       remap=[("Data", "ResetOnGestureEnd/" + c.param.handle)], invalidating=inv, show_invalid="Hide"))
     if mpe:
         kids += G.mpe_button_entries(mpe, style, MPE_POS, sub=len(pages), n_subtabs=n_sub)
     return kids

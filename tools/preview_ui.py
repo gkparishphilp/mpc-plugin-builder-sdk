@@ -740,8 +740,9 @@ class Renderer:
             if x < tx - 1 or y < ty - 1 or x + w > tx + tw + 1 or y + h > ty + th + 1:
                 self.problem('control "%s" reaches outside the page (%d, %d, %d x %d)' % (la, x, y, w, h), (x, y, w, h))
             for lb, hb, (x2, y2, w2, h2) in leaves[i + 1:]:
-                if ha == hb:
-                    continue    # two views of one parameter (a knob and its value field) may overlap on purpose
+                if str(ha).replace("ResetOnGestureEnd/", "") == str(hb).replace("ResetOnGestureEnd/", ""):
+                    continue    # two views of one parameter (a knob and its value field, a hold button and the tap
+                                # area over it) may overlap on purpose
                 ox = min(x + w, x2 + w2) - max(x, x2)
                 oy = min(y + h, y2 + h2) - max(y, y2)
                 if ox > 12 and oy > 12:
