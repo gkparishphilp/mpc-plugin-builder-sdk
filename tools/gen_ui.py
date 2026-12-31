@@ -152,6 +152,7 @@ class Param:
         self.choices = choices  # list of labels for choice/bool kinds, else None
         self.default = default  # normalised default (0..1) when known
         self.display = display  # display text at the default value
+        self.worded_number = False  # declared a number, but its text makes it look like a list ("3 frames")
 
     @property
     def looks_bipolar(self):
@@ -206,6 +207,7 @@ def load_params_and_mpe(path):
         params.append(Param(index, str(p["name"]), kind, [str(c) for c in choices] if choices else None,
                             default if isinstance(default, (int, float)) and not isinstance(default, bool) else None,
                             str(p.get("display", "")), p.get("min"), p.get("max")))
+        params[-1].worded_number = p.get("declared") in ("int", "float")
     if not params:
         fail(path, "the plugin reports no parameters; there is nothing to lay out.",
              "Add parameters with addParam() in the plugin source, or use --no-ui in build.py.")

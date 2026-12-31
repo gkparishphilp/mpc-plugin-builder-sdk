@@ -23,8 +23,8 @@ Start a project with it using `python tools/new_plugin.py "Name" --vendor "..." 
    (`"empty"`). Don't fill them with unrelated controls.
 2. **A page has at most three banks** (12 controls), and it is one task. Put more on another page.
 3. **A function key holds at most 8 pages**, because the MPC allows 8 sub-pages per key. All pages are on the first key
-   unless the plugin needs more. Then give the last group `"key": 2`: each key's pages have their own tabs, and the
-   player changes group with the function keys. Keep pages that belong together on one key.
+   unless the plugin needs more, or is a synth: its MODS, MATRIX and FX pages always have `"key": 2` (`modfx.md`). Each
+   key's pages have their own tabs, and the player changes group with the function keys. Keep pages that belong together on one key.
    The MPE page of an MPE instrument is one more sub-page, opened by the MPE button, on the first key with room. If
    every key is full it gets the next key to itself, and the header has no MPE button.
 4. **Every parameter is on a page.** There is no "all controls" fallback in the MPC, grovr or any other host. A
@@ -41,7 +41,8 @@ Start a project with it using `python tools/new_plugin.py "Name" --vendor "..." 
    - `tap` for an on/off parameter where every change does something, whichever way it goes: add a layer, reseed a
      pattern. Each tap flips it, and so does turning its Q-Link past halfway. The layout never picks this one either.
 
-   Leave `"widget"` out and the layout picks one by these rules. Faders, generic sliders and text slots are not part
+   Leave `"widget"` out and the layout picks one by these rules. A number whose `formatValue()` text makes it read like a
+   list ("3 frames") gets a knob: the plugin publishes no list for a menu. For a real list, declare a `choiceParam()`. Faders, generic sliders and text slots are not part
    of the layout.
 6. **Art never takes control space.** It goes in the side panel (240 × 544) or in the page background, which sits
    behind translucent bank panels. The side panel holds no controls, because the MPC's Q-Link sidebar slides over

@@ -42,22 +42,23 @@ position in the list: once released, only add at the end.
 The last three pages of a banks layout (`ui-banks.md`):
 
 ```json
-{ "name": "MODS", "banks": [
+{ "name": "MODS", "key": 2, "banks": [
   { "name": "LFO 1", "controls": ["LFO 1 Shape", "LFO 1 Rate", "LFO 1 Mode", "LFO 1 Fade"] },
   { "name": "LFO 2", "controls": ["LFO 2 Shape", "LFO 2 Rate", "LFO 2 Mode", "LFO 2 Fade"] },
   { "name": "Mod Envelope", "controls": ["Mod Attack", "Mod Decay", "Mod Sustain", "Mod Release"] } ] },
-{ "name": "MATRIX", "banks": [
+{ "name": "MATRIX", "key": 2, "banks": [
   { "name": "Source", "controls": ["Source 1", "Source 2", "Source 3", "Source 4"] },
   { "name": "Destination", "controls": ["Dest 1", "Dest 2", "Dest 3", "Dest 4"] },
   { "name": "Amount", "controls": [
     { "param": "Amount 1", "polarity": "bipolar" }, { "param": "Amount 2", "polarity": "bipolar" },
     { "param": "Amount 3", "polarity": "bipolar" }, { "param": "Amount 4", "polarity": "bipolar" } ] } ] },
-{ "name": "FX", "banks": [
+{ "name": "FX", "key": 2, "banks": [
   { "name": "Chorus", "controls": ["Chorus", "Chorus Rate", "Chorus Depth", "Chorus Type"] },
   { "name": "Delay", "controls": ["Delay", "Delay Time", "Delay Fdbk", "Delay Tone"] },
   { "name": "Reverb", "controls": ["Reverb", "Reverb Size", "Reverb Tone", "Pre-delay"] } ] }
 ```
 
-If the instrument needs more than five pages of its own, give all three `"key": 2`: they go on the second function key.
+Give all three `"key": 2`, whatever the number of pages before them: they are a group of their own on the second function
+key, in the same place on every synth, and the instrument's own tabs fit without scrolling.
 
 Pass `formatValue()` on to `ModFx::formatValue()`, or the rates and times show as bare numbers.

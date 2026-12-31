@@ -148,6 +148,15 @@ def parse_control(spec, table, where):
     live = spec.get("liveText", False)
     if not isinstance(live, bool):
         fail(where, '"liveText" must be true or false')
+    if p.worded_number:
+        # A number with words for its values. The plugin publishes no list of them, so a menu or switch would be empty in a
+        # host that asks for one (grovr). It becomes a knob showing the plugin's own text.
+        if widget is None:
+            live = True
+        elif widget in ("menu", "switch"):
+            print('gen_banks.py: note: %s: "%s" is a number with words for its values, drawn as a %s as ui.json asks. It works on '
+                  'the MPC, but does nothing in a host that asks the plugin for the list (grovr). Fine for files the plugin '
+                  'finds itself; otherwise declare it with choiceParam().' % (where, p.name, widget), file=sys.stderr)
     widget = widget or ("knob" if live else default_widget(p))
     if live and widget != "knob":
         fail(where, '"liveText" is for a "knob": a %s shows a fixed list of names.' % widget)

@@ -772,12 +772,29 @@ class Builder:
             return False
         if VERBOSE and err:
             log(err)
+        self.add_declared_kinds(exe, native_lib, data)
         os.makedirs(os.path.dirname(params_json), exist_ok=True)
         with open(params_json, "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=2)
             fh.write("\n")
         self.check_manifest_against_dump(data)
         return True
+
+    @staticmethod
+    def add_declared_kinds(exe, native_lib, data):
+        """Note the numbers that look like lists: "dump" infers a kind from the text of the values, so an intParam() whose
+        formatValue() says "3 frames" comes out as a choice. gen_banks.py must know, or it draws a menu with no list."""
+        try:
+            p = subprocess.run([exe, native_lib, "describe"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+            text = p.stdout.decode("utf-8", errors="replace")
+            declared = json.loads(text[text.index("{"):])["params"]
+        except (OSError, subprocess.TimeoutExpired, ValueError, KeyError):
+            return                              # not an SDK plugin: nothing is declared
+        kinds = {d.get("index", i): d.get("kind") for i, d in enumerate(declared)}
+        for i, q in enumerate(data.get("params", [])):
+            kind = kinds.get(q.get("index", i))
+            if kind in ("int", "float") and q.get("kind") in ("choice", "bool"):
+                q["declared"] = kind
 
     def check_manifest_against_dump(self, data):
         """Early, friendly cross-checks (validate.py does the thorough job)."""
