@@ -276,6 +276,8 @@ float ms = getInt(kSync) ? beatsToSeconds(divisionBeats(getInt(kDiv)), ctx.trans
 | Silence on the MPC, works in the simulator | effect expected MIDI, or `numOutputs == 0`, or output written before input read (in place) | effects get no MIDI; set outputs; read-then-write |
 | Clicks when turning a knob | unsmoothed gain/cutoff/time | `Smoother`/`LinearRamp` |
 | Clicks on note start | oscillator phase not reset or envelope restarted from 0 while sounding | `resetPhase()` only when the voice was silent; `ADSR::noteOn()` retriggers from the current level |
+| Clicks just after a note ends | a filter or DC blocker behind the envelope is stopped the moment the envelope reaches zero, while it still holds something | keep running it with silence until its state is below about 1e-5 |
+| Clicks when notes follow each other quickly | a voice is taken over and restarted at once | fade the old note out over about 5 ms in a spare voice, or add its last value to the output and let that die away |
 | Crackles / dropouts, CPU spikes | `std::sin`/`pow` per sample x voices; allocation in `process()`; denormals in a filter with no FTZ (debug builds) | control rate, wavetable, allocate in `prepare()` |
 | Volume slowly explodes | feedback >= 1, resonance 1.0 with drive | clamp feedback, `softClip` in the loop |
 | Notes stuck | voice freed before `noteOff`, sustain logic, no all-notes-off handling | `VoiceAllocator`, handle `isAllNotesOff()` |
