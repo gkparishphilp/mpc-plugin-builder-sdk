@@ -49,6 +49,7 @@
 #include <random>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifndef M_PI
@@ -2027,6 +2028,10 @@ static int runRender(const std::string& path, RenderOptions opt)
     // As after the MPC loads a project: suspend and resume, so the plugin starts from these settings.
     disp(e, effMainsChanged, 0, 0);
     disp(e, effMainsChanged, 0, 1);
+
+    // A plugin may load a sample on its own thread when a setting changes. Rendering runs far faster than real time, so give
+    // that thread the moment a real host gives it; otherwise the first notes play the sound that was loaded before.
+    if (opt.program >= 0 || !opt.sets.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(250));
 
     // Default phrase for instruments: a short melody, a chord, and a held low note.
     if (p.isSynth && !opt.midiGiven)

@@ -87,6 +87,7 @@ Commands here say `python`; on macOS and some Linux systems only `python3` exist
 | Testing and installing | `docs/install-and-test.md` |
 | Finding MPCs on the network (mDNS) | `tools/mpc_discover.py`, skill `mpc-plugin-find` |
 | Presets (programs, `.xpl` files, numbering, folders, how a preset names its plugin) | `docs/presets.md` |
+| A large bank of built-in programs written as text, levelled and checked (`bank.txt`) | `docs/bank.md`, `tools/bank.py` |
 | Problems | `docs/troubleshooting.md` |
 | Legal, JUCE question, community | `docs/faq-and-legal.md` |
 | Worked examples | `examples/SimpleSynth` (also MPE), `examples/StereoDelay`, `examples/DrumSynth` |

@@ -20,6 +20,8 @@ Two mechanisms; **use one or the other, never both**: a plugin that ships MPC pr
 
 ## Built-in programs
 
+For more than about ten, write them in `plugins/<Name>/bank.txt` and let `tools/bank.py` make the code, set the levels and check them (`docs/bank.md`).
+
 1. Get parameter order and ids: `.sdk-tools/host_sim plugins/<Name>/build/native/<slug>.dylib describe` (ids, kinds, ranges, choices, programs).
 2. After the `addParam` calls: one `addProgram("Name", { plain values in parameter order })` each. Plain values (Hz, dB, 0/1, choice index). Program 0 is a sensible `Init`.
 3. Rebuild; check with `host_sim ... dump` and `test`.

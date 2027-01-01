@@ -25,6 +25,8 @@ addProgram("Deep Bass", { 0.9f,  220.0f, 0.6f, 1 });
 
 The values are plain values (Hz, dB, 0/1 for switches, the number of a choice) in parameter order. The MPC lists them in the plugin's preset selector and remembers the chosen program number in the project. Changing the parameters later means updating these lists by hand; the framework ignores extra values and leaves missing ones alone. That is the main reason to prefer preset files for a large library: they are written by parameter *id*, checked against the plugin, and rebuilt for you.
 
+If a large library has to be built-in programs (because another host reads them, for example), write it as text with `tools/bank.py`: parameter ids, categories, levels and checks. See `docs/bank.md`.
+
 ---
 
 ## 2. MPC preset files
