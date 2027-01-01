@@ -1,8 +1,8 @@
 # The standard drum pads
 
 Every drum plugin answers the same 16 notes with the same drums, so a pattern moves from one kit to another, and a host can
-write fills, ghost notes and grooves by role. The definition is `framework/mpc_drums.h`. Analog Drums, Digital Drums, FM Drums
-and Sample Drums follow it.
+write fills, ghost notes and grooves by role. The definition is `framework/mpc_drums.h`. Analog Drums, Digital Drums, FM Drums,
+Sample Drums and Chip Drums follow it.
 
 | Note | Pad | Role | Note | Pad | Role |
 |---|---|---|---|---|---|

@@ -31,6 +31,11 @@ NAME_MAX = 24                                   # VST2's limit for a program nam
 TARGET_DB = -14.0                               # weighted loudness every program is levelled to
 PEAK_DB = -1.5                                  # and the peak it may not pass
 HARD_DB = 3.0                                   # and how far past full scale four notes at full velocity may push the limiter
+KIT_DB = -20.0                                  # a drum kit: the average of a beat, and no more than full scale for a hard hit
+KIT_HARD_DB = 0.0
+KIT_STEP, KIT_LEAD, KIT_BEAT = 4 * 4096 / 44100.0, 0.02, 6.6     # the 16 pads one by one, each four windows long and starting well inside
+                                                # the first, so that no short hit falls between two; then a beat
+PADS = ("Kick", "Snare", "Clap", "Rim", "Closed Hat", "Open Hat", "Crash", "Bell", "Low Tom", "Mid Tom", "High Tom", "Perc 1", "Perc 2", "Perc 3", "Shaker", "Kick 2")
 HEADROOM = 15.0                                 # programs are measured this much quieter, so that no peak is clipped
 LFO_BEATS = {"8bars": 0, "4bars": 1, "2bars": 2, "1bar": 3, "1/2d": 4, "1/2": 5, "1/4d": 6, "1/2t": 7, "1/4": 8, "1/8d": 9,
              "1/4t": 10, "1/8": 11, "1/16d": 12, "1/8t": 13, "1/16": 14, "1/16t": 15, "1/32": 16, "1/32t": 17, "1/64": 18}
@@ -57,7 +62,11 @@ class Plugin:
         d = json.loads(t[t.index("{"):])
         self.params, self.programs = d["params"], d["programs"]
         self.tags = {t: t for t in TAGS}
+        self.same = {}
         self.index = {p["id"]: i for i, p in enumerate(self.params)}
+
+    def kind(self, name):
+        return self.tags.get(name.split()[0], "KIT" if "KIT" in self.tags.values() else "KEYS")
 
     def value(self, pid, text, where):
         if pid not in self.index:
@@ -115,6 +124,8 @@ def parse_line(pl, line, groups, where):
             routes.append((key, val))
         elif key in ("lfo1", "lfo2"):
             parse_lfo(pl, int(key[3]), val, out, where)
+        elif key in pl.same:
+            out.update({pid: pl.value(pid, val, where) for pid in pl.same[key]})
         elif key in groups:
             words = val.split()
             if len(words) > len(groups[key]):
@@ -153,6 +164,13 @@ def read_bank(pl):
         if line.startswith("tags "):                # an instrument's own categories, and the phrase they are played with
             names, _, like = line[5:].partition("=")
             pl.tags.update({t: like.strip() for t in names.split()})
+            continue
+        if line.startswith("same "):                # one value for several parameters
+            name, _, ids = line[5:].partition("=")
+            pl.same[name.strip()] = ids.split()
+            for i in ids.split():
+                if i not in pl.index:
+                    fail('%s: no parameter "%s"' % (where, i))
             continue
         if line.startswith("def "):
             name, _, ids = line[4:].partition("=")
@@ -195,7 +213,7 @@ def build(pl):
     with open(os.path.join(pl.project, "src", "Bank.inc"), "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
     counts = {}
-    for b in bank[1:]:
+    for b in bank:
         counts[b["name"].split()[0]] = counts.get(b["name"].split()[0], 0) + 1
     print("%d programs: %s" % (len(bank), ", ".join("%s %d" % (t, counts[t]) for t in pl.tags if t in counts)))
 
@@ -205,6 +223,11 @@ def phrase(tag):
     """(notes for host_sim, seconds, the long first note)."""
     def seq(notes, at, step, length, vel=100):
         return ["%g:%d:%d:%g" % (at + i * step, n, vel if i % 3 == 0 else vel - 22, length) for i, n in enumerate(notes)]
+    if tag in ("KIT", "LOOP"):                  # every pad by itself, then two bars
+        beat = [(0, 36), (3, 36), (8, 36), (10, 36), (4, 37), (12, 37), (12, 38), (14, 41), (7, 39), (6, 43), (13, 46), (15, 44), (11, 47)]
+        beat += [(s, 40) for s in range(0, 14, 2)] + [(s, 50) for s in range(1, 16, 4)]
+        return (["%.5f:%d:110:0.1" % (i * KIT_STEP + KIT_LEAD, 36 + i) for i in range(16)] + ["%g:42:100:0.1" % KIT_BEAT]
+                + ["%g:%d:%d:0.1" % (KIT_BEAT + (bar * 16 + s) * 0.125, n, 80 if n in (40, 50) else 110) for bar in range(2) for s, n in beat]), 11, 36
     if tag == "BASS":
         return ["0:36:100:1"] + seq([36, 36, 48, 39, 43, 36, 31, 34], 1.25, 0.25, 0.22), 6, 36
     if tag == "LEAD":
@@ -265,7 +288,7 @@ def measure(job):
         with tempfile.TemporaryDirectory() as tmp:
             wav, far = os.path.join(tmp, "h.wav"), min(20.0, out_value - out_min)
             r = subprocess.run([HOST_SIM, lib, "render", "--out", wav, "--program", str(i), "--set", "%s=%g" % (out_name, out_value - far), "--seconds", "2.5",
-                                "--notes", ",".join("0.05:%d:127:1.8" % n for n in (48, 55, 60, 64))], capture_output=True, text=True)
+                                "--notes", ",".join("0.05:%d:127:1.8" % n for n in ((36, 37, 40, 42) if tag in ("KIT", "LOOP") else (48, 55, 60, 64)))], capture_output=True, text=True)
             if r.returncode == 0:
                 data = open(wav, "rb").read()
                 data = data[data.index(b"data") + 8:]
@@ -313,7 +336,8 @@ def measure(job):
                 total += p[k]
                 if abs(h - round(h)) * f0 * 0.5 < 1.6 * sr / N and round(h) > 0:
                     tuned += p[k]
-    loud = sorted(frames)[-5]                   # what the loudest half second reaches: a short sound is not judged by its silence
+    beat = int(KIT_BEAT * sr / N) + 1
+    loud = sum(frames[beat:beat + 43]) / 43 if tag in ("KIT", "LOOP") else sorted(frames)[-5]      # what the loudest half second reaches: a short sound is not judged by its silence
     db = lambda v: 10.0 * math.log10(max(v, 1e-12))
     # the shape of the sound, whatever its level: band energies in every frame of the first note (so a wobble differs from
     # a steady sound), then in four parts of the phrase
@@ -323,15 +347,25 @@ def measure(job):
     for q in range(4):
         part = bands[q * quarter:(q + 1) * quarter]
         shape += [db(sum(b[k] for b in part) / len(part) + 1e-6 * loud) for k in range(24)]
+    pads = None
+    if tag in ("KIT", "LOOP"):
+        pads, shape = [], []
+        for i in range(16):
+            a = 4 * i
+            pads.append(db(max(frames[a:a + 3])))
+            top = 1e-4 * max(sum(b) for b in bands[a:a + 4])        # each pad against its own level, and 40 dB down is silence
+            shape += [db(v + top) - db(top) for b in bands[a:a + 4] for v in b]
+            side = [sum(v * v for v in ch[a * N:(a + 1) * N]) + 1.0 for ch in (L, R)]
+            shape += [0.7 * db(side[0] / side[1])] * 24             # and where it sits
     mean = sum(shape) / len(shape)
-    return {"i": i, "name": name, "hard": hard, "peak": 20 * math.log10(max(peak, 1e-6)), "loud": db(loud), "bright": cent[0] / max(cent[1], 1e-15),
+    return {"i": i, "name": name, "hard": hard, "pads": pads, "peak": 20 * math.log10(max(peak, 1e-6)), "loud": db(loud), "bright": cent[0] / max(cent[1], 1e-15),
             "tail": db(sum(frames[-3:]) / 3), "tuned": tuned / max(total, 1e-15), "cpu": cpu, "offset": offset * 10 ** (low / 20), "shape": [v - mean for v in shape]}
 
 
 def check(pl, verbose=True):
     if os.path.isfile(os.path.join(pl.project, "bank.txt")):
         read_bank(pl)
-    kind = lambda name: pl.tags.get(name.split()[0], "KEYS")
+    kind = pl.kind
     jobs = [(pl.lib, i, p["name"], kind(p["name"]), pl.params[0]["name"], p["values"][0], pl.params[0]["min"]) for i, p in enumerate(pl.programs)]
     with concurrent.futures.ProcessPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 2)) as ex:
         res = list(ex.map(measure, jobs))
@@ -342,20 +376,26 @@ def check(pl, verbose=True):
             problems.append("%s: does not render: %s" % (r["name"], r["error"]))
             continue
         tag = kind(r["name"])
+        target, most = (KIT_DB, KIT_HARD_DB) if tag in ("KIT", "LOOP") else (TARGET_DB, HARD_DB)
         flags = []
+        if tag == "KIT":
+            usual = sorted(r["pads"])[8]
+            for pad, v in zip(PADS, r["pads"]):
+                if v < usual - 20 or v > usual + 9:
+                    flags.append("%s is %+.0f dB from the other pads" % (pad, v - usual))
         if r["loud"] < -45:
             flags.append("almost silent")
-        elif r["loud"] > TARGET_DB + 2 or (r["loud"] < TARGET_DB - 3 and r["peak"] < PEAK_DB - 2 and (r["hard"] is None or r["hard"] < HARD_DB - 1)):
-            flags.append("loudness %.1f dB, not %.0f" % (r["loud"], TARGET_DB))
+        elif r["loud"] > target + 2 or (r["loud"] < target - 3 and r["peak"] < PEAK_DB - 2 and (r["hard"] is None or r["hard"] < most - 1)):
+            flags.append("loudness %.1f dB, not %.0f" % (r["loud"], target))
         if r["peak"] > -0.3:
             flags.append("peaks at %.1f dB" % r["peak"])
-        if r["hard"] is not None and r["hard"] > HARD_DB + 0.5:
-            flags.append("a hard chord goes %.1f dB past full scale" % r["hard"])
-        if r["offset"] > (0.25 if tag == "BASS" else 0.1):       # a sub bass has real movement this low
+        if r["hard"] is not None and r["hard"] > most + 0.5:
+            flags.append("a hard hit or chord goes %.1f dB past full scale" % r["hard"])
+        if r["offset"] > (0.25 if tag in ("BASS", "KIT", "LOOP") else 0.1):       # a sub bass has real movement this low
             flags.append("the waveform sits %.0f %% off centre (DC offset)" % (100 * r["offset"]))
-        if r["tail"] > r["loud"] - 15 and tag not in ("PAD", "FX", "STRG", "VOX"):
+        if r["tail"] > r["loud"] - 15 and tag not in ("PAD", "FX", "STRG", "VOX", "KIT", "LOOP"):
             flags.append("still sounding at the end (%.0f dB)" % r["tail"])
-        if r["tuned"] < 0.5 and tag not in ("DRUM", "FX", "BELL", "CHORD"):
+        if r["tuned"] < 0.5 and tag not in ("DRUM", "FX", "BELL", "CHORD", "KIT", "LOOP"):
             flags.append("only %.0f %% of it is on the note's harmonics" % (100 * r["tuned"]))
         if r["cpu"] > max(1.0, 3.0 * cpus[len(cpus) // 2]):
             flags.append("CPU %.2f %%, the median is %.2f" % (r["cpu"], cpus[len(cpus) // 2]))
@@ -369,7 +409,7 @@ def check(pl, verbose=True):
             if phrase(kind(ok[a]["name"])) != phrase(kind(ok[b]["name"])):
                 continue
             d = math.sqrt(sum((x - y) ** 2 for x, y in zip(ok[a]["shape"], ok[b]["shape"])) / len(ok[a]["shape"]))
-            if d < 2.5:
+            if d < (1.2 if ok[a]["pads"] else 2.5):           # kits share their voices, so they measure closer: an 808 and a 909 are 2 dB apart
                 problems.append("%s and %s measure almost the same (%.1f dB apart)" % (ok[a]["name"], ok[b]["name"], d))
     print("%d programs, %d to look at" % (len(res), len(problems)))
     for p in problems:
@@ -388,11 +428,12 @@ def level(pl):
     for b, r, prog in zip(bank, res, pl.programs):
         if "loud" not in r or r["loud"] < -60:
             continue
-        move = TARGET_DB - r["loud"]
+        target, most = (KIT_DB, KIT_HARD_DB) if r["pads"] else (TARGET_DB, HARD_DB)
+        move = target - r["loud"]
         if r["peak"] + move > PEAK_DB:
             move = PEAK_DB - r["peak"]
-        if r["hard"] is not None and r["hard"] + move > HARD_DB:
-            move = HARD_DB - r["hard"]
+        if r["hard"] is not None and r["hard"] + move > most:
+            move = most - r["hard"]
         v = max(p0["min"], min(p0["max"], prog["values"][0] + move))
         worst = max(worst, abs(v - prog["values"][0]))
         text = lines[b["line"] - 1]
@@ -419,7 +460,7 @@ def demo(pl):
         read_bank(pl)
     wav, at, times = os.path.join(pl.project, "build", "bank-demo.wav"), 0, []
     with tempfile.TemporaryDirectory() as tmp:
-        jobs = [(pl.lib, i, pl.tags.get(p["name"].split()[0], "KEYS"), os.path.join(tmp, "%d.wav" % i)) for i, p in enumerate(pl.programs)]
+        jobs = [(pl.lib, i, pl.kind(p["name"]), os.path.join(tmp, "%d.wav" % i)) for i, p in enumerate(pl.programs)]
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
             parts = list(ex.map(play, jobs))
     for p, part in zip(pl.programs, parts):

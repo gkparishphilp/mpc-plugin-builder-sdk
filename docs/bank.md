@@ -41,6 +41,7 @@ PAD Warm Swarm | m=swarm 18 55 70 72 20, lfo1=tri 0.3hz, lfo1>timbre=25, menv=90
   STRG VOX SEQ DRUM FX`. Programs are a flat list on the MPC, so this is what groups them. A name has at most 24 characters.
 - `def name = id id id` makes a shorthand for several parameters in order. `-` skips one; a label with a space is written
   with `_` (`2_frames`).
+- `same toms = ltom_tune mtom_tune htom_tune` makes a name that sets several parameters to one value.
 - `tags ACID SUB 808 = BASS` adds categories of your own, and says which category's phrase they are played with.
 
 With the standard MODS, MATRIX and FX tabs (`docs/modfx.md`) there are also:
@@ -59,6 +60,13 @@ With the standard MODS, MATRIX and FX tabs (`docs/modfx.md`) there are also:
 same loudness (-14 dB, weighted roughly as the ear does), unless its peak would pass -1.5 dB first, or four
 notes at full velocity would go more than 3 dB past full scale (into the plugin's limiter). Short plucks and drums
 therefore stay quieter by this measure.
+
+## Drum kits
+
+`tags CLUB HIP DIRT = KIT` says that a program is a kit of the 16 standard pads (`docs/drum-pads.md`). It is then played as every
+pad by itself and two bars of a beat. Its level is set by the average of the beat (-20 dB), with a kick, snare, hat and crash hit
+together at full velocity staying within full scale, and the check names a pad that is far louder or quieter than the others. Use `= LOOP` for programs that play a sliced
+loop: they are levelled alike, but their pads are not compared.
 
 ## What the check tells you
 
