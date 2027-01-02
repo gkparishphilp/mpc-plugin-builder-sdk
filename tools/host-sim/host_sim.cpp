@@ -1774,7 +1774,7 @@ struct RenderOptions
     std::string out, input = "drums";
     double seconds = 6.0, sr = 44100.0, bpm = 120.0;
     int block = 128, program = -1;
-    bool playing = true, bits24 = false;
+    bool playing = true, bits24 = false, dry = false;
     std::vector<std::string> sets;
     std::vector<std::pair<double, std::string>> at;   // --at t:Name=V (seconds, applied at that block)
     std::vector<MidiEv> midi;
@@ -2084,7 +2084,7 @@ static int runRender(const std::string& path, RenderOptions opt)
         }
         fillTimeInfo();
         const auto t0 = std::chrono::steady_clock::now();
-        e->processReplacing(e, ptrs.data(), ptrs.data(), frames);
+        if (!opt.dry) e->processReplacing(e, ptrs.data(), ptrs.data(), frames);
         const double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         if (frames == opt.block) { cpuSum += el / ((double)frames / opt.sr) * 100.0; ++cpuBlocks; }
         const float* l = ptrs[0];
@@ -2143,7 +2143,8 @@ static void usage()
         "      --notes LIST    instruments: t:note:velocity:duration,... in seconds (default: a short phrase)\n"
         "      --cc LIST       t:controller:value,...      --bend LIST   t:amount(-1..1),...\n"
         "      --input WHAT    effects: drums (default), pluck, pad, tone, noise, silence, or a WAV file\n"
-        "      --seconds N (default 6)  --bpm N (default 120)  --stopped  --block N  --sr N  --24bit\n\n"
+        "      --seconds N (default 6)  --bpm N (default 120)  --stopped  --block N  --sr N  --24bit\n"
+        "      --dry           effects: write the input itself, not what the plugin makes of it\n\n"
         "Exit code: 0 pass, 1 failures (or bad arguments), 2 the plugin crashed.\n");
 }
 
@@ -2188,6 +2189,7 @@ int main(int argc, char** argv)
             else if (a == "--input") ro.input = next("--input");
             else if (a == "--stopped") ro.playing = false;
             else if (a == "--24bit") ro.bits24 = true;
+            else if (a == "--dry") ro.dry = true;
             else if (a == "--notes" || a == "--cc" || a == "--bend")
             {
                 const char* what = a == "--notes" ? "notes" : a == "--cc" ? "cc" : "bend";

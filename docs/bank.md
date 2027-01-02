@@ -94,7 +94,8 @@ BEAT Ramp Chop | lfo_shape=Ramp Down, lfo_rate=1/8 -- Snaps open on every eighth
 - `listen 16` plays 16 seconds instead of 8, for effects that work in long phrases.
 - The level is the parameter called `output`, wherever it is in the list. `level` brings every program to the loudness of the dry
   sound (buttons up), unless its peak would pass -1 dB. `output=-2!` keeps a level as it is. If some are kept, the others aim
-  for where the kept ones sit, so new programs fit in with old ones. `mix` (or `blend`) at 0 has to give the dry sound.
+  for where the kept ones sit, so new programs fit in with old ones. `mix` (or `blend`) at 0 has to give the dry sound; an effect
+  with neither, such as an amp, is compared with the sound that goes in.
 - `check` also flags a program that hardly changes the sound or keeps growing. Likeness is judged by tone, width and how the
   level moves, not by pitch: two tape programs that differ in wow and flutter look alike to it. `subtle 0.5` lowers the
   limit (1 dB) for a gentle effect such as a compressor.

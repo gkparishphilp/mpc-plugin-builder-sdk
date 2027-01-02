@@ -450,17 +450,16 @@ def bass_line(seconds):
 
 
 def make_inputs(pl, folder, kinds):
-    """The dry sounds, as WAVs. host_sim's own come through the effect with its mix at nothing."""
+    """The dry sounds, as WAVs. host_sim's own come through the effect with its mix at nothing, or untouched if it has none (an amp)."""
     dry = next((p for p in pl.params if p["id"] in ("mix", "blend")), None)
-    if dry is None:
-        fail("an effect needs a parameter called mix or blend: with it at 0 the dry sound is recorded")
+    how = ["--set", "%s=0" % dry["name"], "--set", "%s=0" % pl.out["name"]] if dry else ["--dry"]
     need, got = set(kinds) | ({"drums", "bass", "pad"} if "mix" in kinds else set()) | ({"pluck"} if "gaps" in kinds else set()), {}
     for k in sorted(need - {"mix", "gaps"}):
         if k == "bass":
             got[k] = bass_line(pl.listen)
             continue
         f = os.path.join(folder, "in.wav")
-        r = subprocess.run([HOST_SIM, pl.lib, "render", "--out", f, "--program", "0", "--set", "%s=0" % dry["name"], "--set", "%s=0" % pl.out["name"], "--input", k, "--seconds", "%g" % pl.listen],
+        r = subprocess.run([HOST_SIM, pl.lib, "render", "--out", f, "--program", "0"] + how + ["--input", k, "--seconds", "%g" % pl.listen],
                            capture_output=True, text=True)
         if r.returncode:
             fail("the dry sound does not render: " + (r.stderr or r.stdout)[-200:])

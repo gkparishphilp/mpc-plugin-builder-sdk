@@ -19,7 +19,7 @@ The host simulator (`tools/host-sim`) is a small command-line VST2 host that beh
 # --set Name=V sets a parameter by its screen name (a plain value, a choice label, On/Off for switches);
 # --at t:Name=V changes one t seconds in; --notes t:note:velocity:duration,... (seconds); --cc, --bend;
 # --input drums|pluck|pad|tone|noise|silence|file.wav for effects; --bpm, --stopped (transport off),
-# --seconds, --sr, --block, --24bit. It prints peak and RMS per second and the CPU it took.
+# --seconds, --sr, --block, --24bit, --dry (the input itself). It prints peak and RMS per second and the CPU it took.
 
 # Print the parameter list the MPC will see
 .sdk-tools/host_sim build/native/<slug>.dylib dump
